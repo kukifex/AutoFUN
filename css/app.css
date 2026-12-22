@@ -1,0 +1,53 @@
+/* AutoFUN - app.css. Everything happens on one canvas; this file styles the few HTML parts around it. */
+html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #1e1b4b;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent; touch-action: none;
+    overscroll-behavior: none;
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+}
+#feld { position: fixed; left: 0; top: 0; display: block; touch-action: none; }
+
+/* home button: top left in every game, hidden on the start screen */
+#heim {
+    position: fixed; z-index: 5;
+    left: calc(14px + env(safe-area-inset-left)); top: calc(14px + env(safe-area-inset-top));
+    width: 76px; height: 76px; border-radius: 50%; padding: 12px;
+    border: 5px solid #2b2d42; background: #e63946;
+    box-shadow: 0 6px 0 #a4161a, 0 8px 14px rgba(0,0,0,.25);
+    touch-action: manipulation; cursor: pointer;
+}
+#heim:active { transform: translateY(4px); box-shadow: 0 2px 0 #a4161a; }
+#heim svg { width: 100%; height: 100%; display: block; }
+body[data-szene="start"] #heim { display: none; }
+
+/* portrait: ask to turn the tablet (a picture, no words) */
+#drehen {
+    display: none; position: fixed; inset: 0; z-index: 20;
+    background: #1e1b4b; align-items: center; justify-content: center;
+}
+body.hochkant #drehen { display: flex; }
+#drehen .tablet {
+    width: 150px; height: 210px; border: 12px solid #fff; border-radius: 26px; position: relative;
+    animation: drehen 2.4s ease-in-out infinite;
+}
+#drehen .pfeil { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #ffd23f; font-size: 90px; font-weight: 900; }
+@keyframes drehen { 0%, 25% { transform: rotate(0deg); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+
+/* parent settings */
+#eltern { position: fixed; inset: 0; z-index: 30; background: rgba(20,20,40,.6); display: flex; align-items: center; justify-content: center; }
+#eltern[hidden] { display: none; }
+#eltern .blatt {
+    background: #fff; border-radius: 22px; padding: 26px 30px; width: min(440px, 86vw);
+    font-size: 19px; color: #2b2d42; box-shadow: 0 20px 50px rgba(0,0,0,.35);
+    -webkit-user-select: text; user-select: text;
+}
+#eltern h2 { margin: 0 0 16px; font-size: 26px; }
+#eltern label { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+#eltern input[type=checkbox] { width: 26px; height: 26px; }
+#eltern select { font-size: 18px; padding: 6px 8px; border-radius: 8px; margin-left: auto; }
+#eltern .klein { font-size: 14px; color: #6c757d; line-height: 1.45; }
+#eltern .knoepfe { display: flex; gap: 12px; justify-content: flex-end; margin-top: 16px; }
+#eltern button { font-size: 18px; padding: 10px 18px; border-radius: 12px; border: 2px solid #2b2d42; background: #f1f3f5; }
+#eltern button.haupt { background: #2a9d8f; color: #fff; border-color: #2a9d8f; }

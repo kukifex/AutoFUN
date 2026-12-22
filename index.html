@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <title>AutoFUN</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="AutoFUN">
+    <meta name="theme-color" content="#1e1b4b">
+    <meta name="description" content="Fahrzeug-Spiele für Kinder ab 3: Feuerwehr, Polizei, Bagger. Ohne Lesen, einfach spielen.">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" sizes="180x180" href="img/app-180.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="img/app-167.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="img/app-152.png">
+    <link rel="apple-touch-icon" sizes="120x120" href="img/app-120.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="img/app-192.png">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+<body data-szene="start">
+    <canvas id="feld"></canvas>
+
+    <button id="heim" type="button" aria-label="Zurück zum Start">
+        <svg viewBox="0 0 64 64"><path d="M12 31L32 13l20 18" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 28v22h28V28" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="37" width="8" height="13" rx="2" fill="#fff"/></svg>
+    </button>
+
+    <div id="drehen" aria-hidden="true">
+        <div class="tablet"><div class="pfeil">↻</div></div>
+    </div>
+
+    <div id="eltern" hidden>
+        <div class="blatt">
+            <h2>Für Eltern</h2>
+            <label><input type="checkbox" id="e-ton"> Geräusche</label>
+            <label><input type="checkbox" id="e-stimme"> Sprecherstimme</label>
+            <label>Bildqualität
+                <select id="e-qualitaet">
+                    <option value="auto">Automatisch</option>
+                    <option value="hoch">Hoch (scharf)</option>
+                    <option value="spar">Sparsam (flüssiger, kühler)</option>
+                </select>
+            </label>
+            <p class="klein">Lautstärke über die Tasten am Gerät. Kein Konto, keine Werbung, keine Daten verlassen das Gerät.<br><span id="e-version"></span></p>
+            <div class="knoepfe">
+                <button type="button" id="e-neu">Neu laden</button>
+                <button type="button" id="e-zu" class="haupt">Fertig</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/kern.js"></script>
+    <script src="js/ton.js"></script>
+    <script src="js/stimme.js"></script>
+    <script src="js/mal.js"></script>
+    <script src="js/fahrzeuge.js"></script>
+    <script src="js/fx.js"></script>
+    <script src="js/start.js"></script>
+    <!-- SPIELE-ANFANG -->
+    <script src="js/spiele/alarm.js"></script>
+    <script src="js/spiele/cockpit.js"></script>
+    <script src="js/spiele/waschanlage.js"></script>
+    <script src="js/spiele/stadt.js"></script>
+    <!-- SPIELE-ENDE -->
+    <script>AF.los();</script>
+</body>
+</html>
