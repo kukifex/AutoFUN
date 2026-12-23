@@ -25,6 +25,7 @@
     var TAU = Math.PI * 2;
     var Q = 0.7;                 // layer pixels per world unit
     var BODEN = 790;             // floor line = ground of the vehicle
+    var REST = 0.28, VOLL = 0.5;  // a step counts as done with this much dirt left / this much covered: the rest sparkles away
     var LIFT = -58;              // lift height in the workshop
 
     var STUFEN = [
@@ -139,6 +140,7 @@
         s.lustig = (s.lustig || 0) + 1;
         f.sticker = [];
         s.fz = f;
+        if (AF.nutzung) { AF.nutzung.aktiv('waesche', f.typ, AF.fz.NAME[f.typ] || f.typ); }
         s.fertig = STUFEN.map(function () { return false; });
         s.ort = 'wasch'; s.werkzeug = -1; s.glaenzt = false; s.lackWisch = 0; s.lackFill = null;
         s.letzteStufe = -1;
@@ -504,20 +506,20 @@
         var f = s.fz, v;
         if (!f || s.fahrt !== 'steht') { return; }
         if (f.schmutzig.dick) { f.schmutzig.dick = false; v = f.wert.dick = anteil(f, f.dick) / f.dickStart;
-            if (v <= 0.15 && !s.fertig[0]) { leeren(f, 'dick'); erledigt(s, 0); } }
+            if (v <= REST && !s.fertig[0]) { leeren(f, 'dick'); erledigt(s, 0); } }
         if (f.schmutzig.fein) { f.schmutzig.fein = false; v = f.wert.fein = anteil(f, f.fein) / f.feinStart;
-            if (v <= 0.15 && !s.fertig[2]) { leeren(f, 'fein'); if (f.wert.dick < 0.5 || s.fertig[0]) { leeren(f, 'dick'); f.wert.dick = 0; erledigt(s, 0, true); } erledigt(s, 2); } }
+            if (v <= REST && !s.fertig[2]) { leeren(f, 'fein'); if (f.wert.dick < 0.5 || s.fertig[0]) { leeren(f, 'dick'); f.wert.dick = 0; erledigt(s, 0, true); } erledigt(s, 2); } }
         if (f.schmutzig.schaum) { f.schmutzig.schaum = false; v = f.wert.schaum = anteil(f, f.schaum);
             f.schaumSpitze = Math.max(f.schaumSpitze, v);
-            if (v >= 0.6 && !s.fertig[1]) { schaumVoll(f); f.schaumSpitze = 1; erledigt(s, 1); }
-            else if (s.fertig[1] && f.schaumSpitze > 0.3 && v <= 0.15 * f.schaumSpitze && !s.fertig[3]) { leeren(f, 'schaum'); nassVoll(f); f.nassSpitze = 1; f.wert.nass = 1; erledigt(s, 3); } }
+            if (v >= VOLL && !s.fertig[1]) { schaumVoll(f); f.schaumSpitze = 1; erledigt(s, 1); }
+            else if (s.fertig[1] && f.schaumSpitze > 0.3 && v <= REST * f.schaumSpitze && !s.fertig[3]) { leeren(f, 'schaum'); nassVoll(f); f.nassSpitze = 1; f.wert.nass = 1; erledigt(s, 3); } }
         if (f.schmutzig.nass) { f.schmutzig.nass = false; v = f.wert.nass = anteil(f, f.nass);
             f.nassSpitze = Math.max(f.nassSpitze, v);
-            if (s.fertig[3] && v <= 0.15 * f.nassSpitze && !s.fertig[4]) { leeren(f, 'nass'); f.wert.nass = 0; erledigt(s, 4); } }
+            if (s.fertig[3] && v <= REST * f.nassSpitze && !s.fertig[4]) { leeren(f, 'nass'); f.wert.nass = 0; erledigt(s, 4); } }
         if (f.schmutzig.glanz) { f.schmutzig.glanz = false; v = f.wert.glanz = anteil(f, f.glanz);
-            if (v >= 0.6 && !s.fertig[5]) { erledigt(s, 5); } }
+            if (v >= VOLL && !s.fertig[5]) { erledigt(s, 5); } }
         if (f.schmutzig.lack) { f.schmutzig.lack = false; v = f.wert.lack = anteil(f, f.lack);
-            if (v >= 0.55 && !s.lackWisch) { lackFertig(s); } }
+            if (v >= VOLL && !s.lackWisch) { lackFertig(s); } }
     }
     // the new colour: z.farbe for the parts that follow it, coloured masks for the fixed-colour parts
     function faerben(f, farbe) {
@@ -545,38 +547,39 @@
         var x = lx(s, wx), y = ly(s, wy), auf = aufFz(s, wx, wy);
         var r;
         if (id === 'schlauch') {
-            r = 46 * Q; radier(f.dick, x, y, r, Math.min(1, dt * 7)); f.schmutzig.dick = true;
+            // strength per stamp while moving, per second while resting: quick rubbing (every child) must clean as well as slow
+            r = 80 * Q; radier(f.dick, x, y, r, gezogen ? 0.8 : Math.min(1, dt * 7)); f.schmutzig.dick = true;
             radier(f.schaum, x, y, r, Math.min(1, dt * 3)); f.schmutzig.schaum = true;
             blaetterWeg(s, wx, wy, 60);
         } else if (id === 'schwamm') {
-            if (auf) { schaumStempel(f.schaum, x, y, 44 * Q); f.leer.schaum = false; f.schmutzig.schaum = true; f.clip = true; }
+            if (auf) { schaumStempel(f.schaum, x, y, 68 * Q); f.leer.schaum = false; f.schmutzig.schaum = true; f.clip = true; }
             if (Math.random() < (gezogen ? 0.3 : 0.08)) { s.fx.spritz('blase', wx, wy, 1, { streu: 60, vy: -40 }); }
         } else if (id === 'buerste') {
-            r = 64 * Q; radier(f.fein, x, y, r, gezogen ? 0.55 : Math.min(1, dt * 2)); radier(f.dick, x, y, r, gezogen ? 0.35 : Math.min(1, dt * 1.5));
+            r = 88 * Q; radier(f.fein, x, y, r, gezogen ? 0.8 : Math.min(1, dt * 3)); radier(f.dick, x, y, r, gezogen ? 0.6 : Math.min(1, dt * 1.5));
             f.schmutzig.fein = true; f.schmutzig.dick = true;
             if (gezogen && auf && Math.random() < 0.25) { s.fx.spritz(f.wert.fein > 0.3 ? 'staub' : 'schaum', wx, wy, 1, { streu: 80, r: 0.6 }); }
             blaetterWeg(s, wx, wy, 70);
         } else if (id === 'dusche') {
-            r = 70 * Q; radier(f.schaum, x, y, r, Math.min(1, dt * 6));
+            r = 96 * Q; radier(f.schaum, x, y, r, gezogen ? 0.8 : Math.min(1, dt * 6));
             var c = ctx(f.schaum); c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = 'rgba(0,0,0,' + Math.min(1, dt * 3) + ')';
             c.fillRect(x - 50 * Q, 0, 100 * Q, Math.max(0, y)); c.restore();
             f.schmutzig.schaum = true;
             radier(f.dick, x, y, r * 0.8, Math.min(1, dt * 2)); f.schmutzig.dick = true;
             if (Math.random() < dt * 30) { tropfenStempel(f.nass, x + AF.zz(-60, 60) * Q, AF.zz(0, Math.max(10, y + 30 * Q)), AF.zz(3, 7)); f.leer.nass = false; f.schmutzig.nass = true; f.clip = true; }
         } else if (id === 'foehn') {
-            r = 72 * Q; radier(f.nass, x, y, r, Math.min(1, dt * 6)); f.schmutzig.nass = true;
+            r = 96 * Q; radier(f.nass, x, y, r, gezogen ? 0.8 : Math.min(1, dt * 6)); f.schmutzig.nass = true;
             if (Math.random() < dt * 14) { s.fx.spritz('dampf', wx + 20, wy - 10, 1, { vx: 220, vy: -60, streu: 50, r: 0.7 }); }
             blaetterWeg(s, wx, wy, 80);
         } else if (id === 'glanz') {
             if (auf) {
-                var g = ctx(f.glanz); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 58 * Q, 0, TAU); g.fill();
+                var g = ctx(f.glanz); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 84 * Q, 0, TAU); g.fill();
                 f.schmutzig.glanz = true; f.clip = true;
                 if (Math.random() < (gezogen ? 0.5 : 0.1)) { s.fx.spritz('glitzer', wx, wy, 1, { flaeche: 40, streu: 30 }); }
                 if (gezogen) { AF.ton.spiel('stern', { abstand: 420 }); }
             }
         } else if (id === 'lack') {
             if (auf && !s.lackWisch) {
-                farbStempel(f.lack, x, y, 52 * Q, FARBEN[s.farbeWahl][0]); f.leer.lack = false; f.schmutzig.lack = true; f.clip = true;
+                farbStempel(f.lack, x, y, 74 * Q, FARBEN[s.farbeWahl][0]); f.leer.lack = false; f.schmutzig.lack = true; f.clip = true;
                 if (Math.random() < 0.5) { s.fx.spritz('staub', wx, wy, 1, { farbe: FARBEN[s.farbeWahl][0], streu: 60, r: 0.4 }); }
                 AF.ton.spiel('spray', { abstand: 200 });
             }
@@ -669,6 +672,7 @@
         } else if (BLAULICHT[f.typ]) { f.z.licht = 0; s.sirene = AF.ton.schleife('sirene', { art: BLAULICHT[f.typ] }); setTimeout(hup, 300); }
         else { hup(); }
         AF.feier({ x: s.cx, y: 380 });
+        if (AF.nutzung) { AF.nutzung.ereignis('waesche', f.typ, 'fertig gewaschen', AF.fz.NAME[f.typ] || f.typ); }
         setTimeout(function () { if (!s.aus) { AF.stimme.sag('Tschüss! Gute Fahrt!'); } }, 1700);
     }
 

@@ -41,9 +41,22 @@
                     <option value="spar">Sparsam (flüssiger, kühler)</option>
                 </select>
             </label>
+            <label>Feierabend
+                <select id="e-feierabend">
+                    <option value="0">Aus</option>
+                    <option value="10">nach 10 Minuten am Tag</option>
+                    <option value="15">nach 15 Minuten am Tag</option>
+                    <option value="20">nach 20 Minuten am Tag</option>
+                    <option value="30">nach 30 Minuten am Tag</option>
+                    <option value="45">nach 45 Minuten am Tag</option>
+                </select>
+            </label>
+            <p class="klein">Beim Feierabend darf das Kind sein Spiel noch fertig machen, dann schlafen die Autos bis zum nächsten Tag.
+                Damit es nicht aus der App wischt: iPad-Einstellungen → Bedienungshilfen → Geführter Zugriff.</p>
             <p class="klein">Lautstärke über die Tasten am Gerät. Kein Konto, keine Werbung, keine Daten verlassen das Gerät.<br><span id="e-version"></span></p>
             <div class="knoepfe">
                 <button type="button" id="e-nutzung" hidden>Nutzung ansehen</button>
+                <button type="button" id="e-mehr" hidden>Noch 10 Minuten</button>
                 <button type="button" id="e-neu">Neu laden</button>
                 <button type="button" id="e-zu" class="haupt">Fertig</button>
             </div>
@@ -57,11 +70,13 @@
     <script src="js/fahrzeuge.js"></script>
     <script src="js/fx.js"></script>
     <script src="js/start.js"></script>
+    <script src="js/feierabend.js"></script>
     <!-- SPIELE-ANFANG -->
     <script src="js/spiele/alarm.js"></script>
     <script src="js/spiele/cockpit.js"></script>
     <script src="js/spiele/waschanlage.js"></script>
     <script src="js/spiele/stadt.js"></script>
+    <script src="js/spiele/baustelle.js"></script>
     <script src="js/nutzung.js"></script>
     <script src="js/nutzung-app.js"></script>
     <!-- SPIELE-ENDE -->

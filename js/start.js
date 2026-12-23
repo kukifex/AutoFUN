@@ -164,6 +164,7 @@
         c.restore();
     }
 
+    AF.zahnrad = zahnrad;
     function zahnrad(c, x, y, r) {
         c.save(); c.translate(x, y); c.fillStyle = '#fff';
         for (var i = 0; i < 8; i++) { c.rotate(TAU / 8); c.fillRect(-r * 0.22, -r * 1.3, r * 0.44, r * 0.6); }
@@ -179,6 +180,8 @@
         document.getElementById('e-ton').checked = !!AF.einst.ton;
         document.getElementById('e-stimme').checked = !!AF.einst.stimme;
         document.getElementById('e-qualitaet').value = AF.einst.qualitaet || 'auto';
+        document.getElementById('e-feierabend').value = String(AF.einst.feierabend || 0);
+        document.getElementById('e-mehr').hidden = !AF.feierabend.vorbei();
         document.getElementById('e-version').textContent = 'Fassung ' + AF.VERSION;
         box.hidden = false;
     }
@@ -187,15 +190,21 @@
         AF.einst.stimme = document.getElementById('e-stimme').checked;
         var q = document.getElementById('e-qualitaet').value, alt = AF.einst.qualitaet;
         AF.einst.qualitaet = q;
+        AF.einst.feierabend = +document.getElementById('e-feierabend').value || 0;
         AF.merk('einst', AF.einst);
         AF.ton.an(AF.einst.ton);
         if (!AF.einst.stimme) { AF.stimme.stop(); }
         if (q !== alt) { AF.merk('autodpr', 2); window.dispatchEvent(new Event('resize')); }
         document.getElementById('eltern').hidden = true;
+        if (AF.jetzt.id === 'feierabend' && !AF.feierabend.vorbei()) { AF.geh('start'); }
     }
+    AF.schliesseEltern = schliesseEltern;
+    AF.an('eltern', oeffneEltern);
     AF.an('bereit', function () {
         var zu = document.getElementById('e-zu');
         if (zu) { zu.addEventListener('click', schliesseEltern); }
+        document.getElementById('e-mehr').addEventListener('click', function () { AF.feierabend.verlaengern(10); schliesseEltern(); });
+        if (AF.param('eltern') === '1') { oeffneEltern(); }      // for screenshots
         var neu = document.getElementById('e-neu');
         if (neu) { neu.addEventListener('click', function () { location.reload(); }); }
     });

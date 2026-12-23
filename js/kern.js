@@ -3,7 +3,7 @@
 (function () {
     'use strict';
     var AF = window.AF = {
-        VERSION: '1.2.0',
+        VERSION: '1.3.0',
         H: 1000,                // world height in units; world width = H * aspect ratio (s.w)
         fehler: [],
         spiele: {},             // id -> scene definition
@@ -59,7 +59,7 @@
     AF.merk = function (name, wert) {
         try { localStorage.setItem('af-' + name, JSON.stringify(wert)); } catch (e) { /* private mode: ignore */ }
     };
-    AF.einst = AF.lies('einst', { ton: true, stimme: true, qualitaet: 'auto' });
+    AF.einst = AF.lies('einst', { ton: true, stimme: true, qualitaet: 'auto', feierabend: 0 });
 
     // ---- events ----
     var horcher = {};
@@ -123,17 +123,19 @@
         var s = neuerZustand(id, opts);
         AF.jetzt = s;
         document.body.setAttribute('data-szene', id);
+        // announce first: listeners (usage statistics) book the scene, then the game may book a finer thing in start()
+        AF.melde('szene', id);
         try { if (s.def.start) { s.def.start(s); } } catch (e) { AF.fehl(e, id + '.start'); }
         if (opts && opts.demo && s.def.demo) {
             try { s.def.demo(s, opts.demo); } catch (e2) { AF.fehl(e2, id + '.demo'); }
         }
-        AF.melde('szene', id);
     }
 
     // go to another scene with a circle wipe that closes on (x, y) and opens again
     AF.geh = function (id, opts) {
         if (!AF.spiele[id]) { AF.fehl('Unbekannte Szene ' + id); return; }
         if (wechsel) { return; }
+        if (AF.feierabend) { id = AF.feierabend.statt(id); }      // the parents' time limit
         opts = opts || {};
         var w = AF.welt();
         wechsel = { phase: 'zu', t: 0, x: opts.x != null ? opts.x : w.w / 2, y: opts.y != null ? opts.y : w.h / 2, ziel: id, opts: opts };
@@ -221,7 +223,12 @@
         letzte = zeit;
         if (dt > 0.05) { dt = 0.05; }
         if (dt <= 0) { dt = 0.001; }
+        if (AF.film) { return; }      // tests\t-film.js and t-last.js advance the app themselves (AF.testBild)
         autoQualitaet(dt);
+        bild(dt);
+    }
+    // one picture: step the scene by dt seconds and draw it with everything above it
+    function bild(dt) {
         var s = AF.jetzt;
         if (!s) { return; }
         s.t += dt;
@@ -302,16 +309,33 @@
         window.addEventListener('orientationchange', function () { setTimeout(passe, 250); });
         anTouch();
         var heimKnopf = document.getElementById('heim');
-        heimKnopf.addEventListener('pointerdown', function (ev) { ev.preventDefault(); ev.stopPropagation(); AF.heim(); });
+        // Home only for a deliberate tap: finger down AND up on the button, no other finger on the picture (a small hand
+        // resting on the corner of the tablet must not throw the child out of the game), not in the first moment of a game.
+        var heimAb = 0;
+        heimKnopf.addEventListener('pointerdown', function (ev) {
+            ev.preventDefault(); ev.stopPropagation();
+            heimAb = AF.jetzt && Object.keys(AF.jetzt.zeiger).length === 0 && AF.jetzt.t > 0.8 ? Date.now() : 0;
+            try { heimKnopf.releasePointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+        });
+        heimKnopf.addEventListener('pointerup', function (ev) {
+            ev.preventDefault(); ev.stopPropagation();
+            if (heimAb && Date.now() - heimAb < 1500 && ev.width < 90) { AF.heim(); }
+            heimAb = 0;
+        });
+        heimKnopf.addEventListener('pointerleave', function () { heimAb = 0; });
         AF.melde('bereit');
         var erstes = AF.param('spiel', 'start');
         if (!AF.spiele[erstes]) { erstes = 'start'; }
+        if (AF.feierabend) { erstes = AF.feierabend.statt(erstes); }
         starte(erstes, { demo: AF.param('demo', '') });
         requestAnimationFrame(rahmen);
         if (AF.param('test') === '1') {
-            var sk = document.createElement('script');
-            sk.src = 'tests/t-' + AF.param('testname', 'app') + '.js';
-            document.body.appendChild(sk);
+            [AF.param('schnell') === '1' ? 'tests/zeit.js' : '', 'tests/t-' + AF.param('testname', 'app') + '.js'].forEach(function (u) {
+                if (!u) { return; }
+                var sk = document.createElement('script');
+                sk.src = u; sk.async = false;          // in this order
+                document.body.appendChild(sk);
+            });
         }
         if ('serviceWorker' in navigator && location.protocol === 'https:') {
             navigator.serviceWorker.register('sw.js').catch(function () { /* offline is a bonus */ });
@@ -323,5 +347,7 @@
         cv.dispatchEvent(new PointerEvent(art, { bubbles: true, cancelable: true, isPrimary: (id || 1) === 1, pointerId: id || 1, pointerType: 'touch',
             clientX: r.left + x * skala, clientY: r.top + y * skala }));
     };
+    AF.testBild = function (dt) { bild(dt); };
+    AF.testSzene = function (id, demo) { wechsel = null; starte(id, { demo: demo }); };
     AF.leinwand = function () { return cv; };
 })();

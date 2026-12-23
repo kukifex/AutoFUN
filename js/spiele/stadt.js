@@ -1236,6 +1236,7 @@
                     var oben = GY - 14 - s.bau.etagen * 60;
                     if (s.bau.etagen >= 5) {
                         s.bau.fertig = true;
+                        if (AF.nutzung) { AF.nutzung.ereignis('ding', 'kran', 'Haus fertig gebaut'); }
                         AF.feier({ x: weltNachSchirm(s, KRAN_BAU), y: Math.max(150, oben - 60), gross: true, lob: false });
                         sag(s, 'Das Haus ist fertig!', true);
                     } else {
@@ -1681,6 +1682,7 @@
                 if (treffer) {
                     if (k.v) { fzTipp(s, k.v); return 'fz:' + k.v.typ; }
                     k.d.n++;
+                    if (AF.nutzung) { AF.nutzung.ereignis('ding', k.d.id, 'angetippt'); }
                     try { k.d.tipp(s, k.d, wx, wy); } catch (e) { AF.fehl(e, 'stadt.tipp.' + k.d.id); }
                     return k.d.id;
                 }

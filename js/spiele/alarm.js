@@ -538,11 +538,19 @@
         },
         runter: function (s, m, p) { m.ziel = { x: p.x, y: p.y, id: p.id }; ton('spritzer'); },
         zieh: function (s, m, p) { if (m.ziel && m.ziel.id === p.id) { m.ziel.x = p.x; m.ziel.y = p.y; } },
-        hoch: function (s, m, p) { if (m.ziel && m.ziel.id === p.id) { m.ziel = null; } },
+        hoch: function (s, m, p) {
+            if (!m.ziel || m.ziel.id !== p.id) { return; }
+            // the jet goes on for a moment after the finger is gone, and a tap near a flame hits it: tapping puts fires out too
+            var nah = null, dn = 260;
+            m.flammen.forEach(function (fl) { var d = AF.abst(p.x, p.y, fl.x, fl.y - 50 * fl.s); if (!fl.aus && d < dn) { dn = d; nah = { x: fl.x, y: fl.y - 50 * fl.s }; } });
+            m.nach = nah || { x: p.x, y: p.y }; m.nachT = nah ? 0.8 : 0.35;
+            m.ziel = null;
+        },
         schritt: function (s, m, dt) {
             var f = m.fz, z = f.z;
             var fuss = FZ.welt(f.x, f.y, f.s, 1, FZ.punkt('feuerwehr', 'werferFuss', z));
-            var ziel = m.ziel || (m.auto ? m.auto : null);
+            if (m.nachT > 0) { m.nachT -= dt; }
+            var ziel = m.ziel || m.auto || (m.nachT > 0 ? m.nach : null);
             m.spritzt = !!(ziel && m.bereit);
             if (!m.spritzt) { m.strahl = null; }
             if (m.spritzt) {
@@ -578,7 +586,8 @@
             // smoke
             aktiv.forEach(function (fl) {
                 fl.rauchT -= dt;
-                if (fl.rauchT <= 0) { fl.rauchT = AF.zz(0.18, 0.35); s.fx.spritz('rauch', fl.x + AF.zz(-15, 15), fl.y - 100 * fl.s * (0.5 + fl.st * 0.5), 1, { vy: -70, streu: 18, r: 0.6 + fl.s * 0.5 }); }
+                // thin and quick: smoke must never hide the flames the child aims at
+                if (fl.rauchT <= 0) { fl.rauchT = AF.zz(0.3, 0.55); s.fx.spritz('rauch', fl.x + AF.zz(-12, 12), fl.y - 105 * fl.s * (0.5 + fl.st * 0.5), 1, { vy: -170, vx: 40, streu: 15, r: 0.3 + fl.s * 0.2, dauer: 0.5 }); }
             });
             if (!aktiv.length && m.fertigIn < 0) {
                 m.fertigIn = 0.9;
@@ -1014,6 +1023,8 @@
             m.zt += dt;
             if (!m.bereit) { return; }
             var p = zeiger1(s) || m.auto, ziel;
+            // a tap sends the light there, it stays for a while (tapping is enough, holding not needed)
+            if (p) { m.letzt = { x: p.x, y: p.y }; m.letztT = 2.4; } else if (m.letztT > 0) { m.letztT -= dt; p = m.letzt; }
             if (p) { ziel = { x: AF.klemm(p.x, 150, w - 40), y: AF.klemm(p.y, 640, 950) }; m.spot.x = AF.hin(m.spot.x, ziel.x, dt, 7); m.spot.y = AF.hin(m.spot.y, ziel.y, dt, 7); }
             else if (m.ruhe > 3.5) { ziel = { x: w * 0.6 + Math.sin(m.zt * 0.5) * w * 0.33, y: 850 + Math.sin(m.zt * 1.3) * 60 }; m.spot.x = AF.hin(m.spot.x, ziel.x, dt, 1.2); m.spot.y = AF.hin(m.spot.y, ziel.y, dt, 1.2); }
             f.x = AF.hin(f.x, m.spot.x - 40, dt, 1.4);
@@ -1834,6 +1845,7 @@
         var m = s.m;
         if (m.erledigt) { return; }
         m.erledigt = true;
+        if (AF.nutzung) { AF.nutzung.ereignis('einsatz', m.id, 'geschafft'); }
         sag(m.def.danke);
         AF.feier({ gross: true });
     }

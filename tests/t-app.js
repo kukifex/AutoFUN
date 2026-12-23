@@ -40,13 +40,13 @@
         });
     }
 
-    var SPIELE = ['alarm', 'cockpit', 'waschanlage', 'stadt'];
+    var SPIELE = ['alarm', 'cockpit', 'waschanlage', 'stadt', 'baustelle'];
     var kette = bis(function () { return AF.jetzt && AF.jetzt.id === 'start'; }, 5000).then(function (ok) {
         pruef('Startbildschirm läuft', ok);
         var platz = {};
         Object.keys(AF.spiele).forEach(function (id) { var k = AF.spiele[id].kachel; if (k) { platz[k.platz] = id; } });
         pruef('Kacheln 1-4 belegt', platz[1] === 'alarm' && platz[2] === 'cockpit' && platz[3] === 'waschanlage' && platz[4] === 'stadt', JSON.stringify(platz));
-        pruef('Kacheln 5 und 6 frei (grau)', !platz[5] && !platz[6]);
+        pruef('Kachel 5 Baustelle, Kachel 6 frei (grau)', platz[5] === 'baustelle' && !platz[6]);
         // the first frame may come late on a slow (software-rendered) browser: wait for it
         return bis(function () { return bildprobe().streu > 10; }, 3000).then(function (ok) {
             pruef('Startbildschirm ist gemalt', ok, 'Streuung ' + bildprobe().streu.toFixed(0));
@@ -60,19 +60,49 @@
             tipp(k.x + k.w / 2, k.y + k.h / 2);
             return bis(function () { return AF.jetzt.id === id; }, 3000).then(function (ok) {
                 pruef(id + ': Kachel startet das Spiel', ok);
+                if (id === 'cockpit') { pruef('cockpit: zuerst kommt die Fahrzeugwahl (Garage)', !!AF.jetzt.garage); }
                 return warte(1200);
             }).then(function () {
                 var vor = AF.fehler.length;
-                return wild(9).then(function () { return warte(800); }).then(function () {
+                return wild(6).then(function () { return warte(800); }).then(function () {
                     var b = bildprobe();
                     pruef(id + ': Bild ist gemalt', b.streu > 8, 'Streuung ' + b.streu.toFixed(0));
                     pruef(id + ': keine Fehler beim wilden Spielen', AF.fehler.length === vor, AF.fehler.slice(vor).join(' / '));
-                    document.getElementById('heim').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+                    ['pointerdown', 'pointerup'].forEach(function (a) { document.getElementById('heim').dispatchEvent(new PointerEvent(a, { bubbles: true, cancelable: true })); });
                     return bis(function () { return AF.jetzt.id === 'start'; }, 3000);
                 }).then(function (ok) { pruef(id + ': Haus-Knopf führt zum Start', ok); return warte(600); });
             });
         });
     });
+    // home button: a resting hand must not leave the game
+    function heimKnopf(art) { document.getElementById('heim').dispatchEvent(new PointerEvent(art, { bubbles: true, cancelable: true })); }
+    kette = kette.then(function () { AF.geh('baustelle'); return warte(2500); }).then(function () {
+        heimKnopf('pointerdown'); return warte(2200).then(function () { heimKnopf('pointerup'); return warte(900); });
+    }).then(function () {
+        pruef('Haus-Knopf: aufliegende Hand (2 s) wirft nicht raus', AF.jetzt.id === 'baustelle');
+        AF.testZeiger('pointerdown', 700, 800, 5); heimKnopf('pointerdown'); heimKnopf('pointerup'); return warte(900);
+    }).then(function () {
+        pruef('Haus-Knopf: wirkt nicht, solange ein Finger spielt', AF.jetzt.id === 'baustelle');
+        AF.testZeiger('pointerup', 700, 800, 5);
+        // end of the playing time
+        AF.einst.feierabend = 10; var d = new Date();
+        AF.merk('gespielt', { tag: d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(), sek: 598, extra: 0 });
+        AF.testZeiger('pointerdown', 700, 800, 1); AF.testZeiger('pointerup', 700, 800, 1); AF.feierabend.takt(); return warte(700);
+    }).then(function () {
+        pruef('Feierabend: das laufende Spiel darf fertig gespielt werden', AF.feierabend.vorbei() && AF.jetzt.id === 'baustelle', AF.feierabend.rest() + ' s');
+        heimKnopf('pointerdown'); heimKnopf('pointerup'); return warte(1500);
+    }).then(function () {
+        pruef('Feierabend: danach schlafen die Autos', AF.jetzt.id === 'feierabend');
+        AF.feierabend.verlaengern(10); AF.geh('start'); return warte(1500);
+    }).then(function () {
+        pruef('Feierabend: „Noch 10 Minuten“ öffnet die App wieder', AF.jetzt.id === 'start' && AF.feierabend.rest() > 500, AF.feierabend.rest() + ' s');
+        AF.einst.feierabend = 0;
+        AF.geh('feierabend'); return warte(1200);
+    }).then(function () { AF.testZeiger('pointerdown', AF.jetzt.w - 52, 54, 1); return warte(3600); }).then(function () {
+        AF.testZeiger('pointerup', AF.jetzt.w - 52, 54, 1);
+        pruef('Zahnrad 3 s halten öffnet den Elternbereich auch nachts', !document.getElementById('eltern').hidden);
+        AF.schliesseEltern(); return warte(1200);
+    }).then(function () { pruef('Feierabend aus: zurück zum Start', AF.jetzt.id === 'start'); });
     kette.then(function () {
         pruef('keine Skriptfehler insgesamt', AF.fehler.length === 0, AF.fehler.join(' / '));
         AF.bericht({ fertig: true, ok: schlecht === 0, schlecht: schlecht, log: log, fehler: AF.fehler });

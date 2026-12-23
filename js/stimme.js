@@ -19,6 +19,9 @@
             for (j = 0; j < de.length; j++) { if (de[j].name.indexOf(lieb[i]) >= 0) { stimme = de[j]; break; } }
         }
         if (!stimme) { stimme = de.filter(function (v) { return v.localService; })[0] || de[0] || null; }
+        // a better version of a German voice that the parents downloaded on the device ("Anna (Erweitert)" ...) wins
+        var gut = de.filter(function (v) { return /erweitert|enhanced|premium/i.test(v.name + ' ' + v.voiceURI) && !/eloquence/i.test(v.voiceURI); })[0];
+        if (gut) { stimme = gut; }
     }
     if (syn) {
         waehle();
@@ -50,6 +53,8 @@
             syn.speak(u);
         } catch (e) { /* the voice is a bonus */ }
     };
+    // sounds step back while the voice speaks (polled: Safari does not always send onend)
+    setInterval(function () { if (syn && AF.ton && AF.ton.ducken) { AF.ton.ducken(!!syn.speaking && AF.einst.stimme); } }, 120);
     S.stop = function () { try { if (syn) { syn.cancel(); } } catch (e) { /* ignore */ } };
     S.spricht = function () { return !!(syn && syn.speaking); };
 

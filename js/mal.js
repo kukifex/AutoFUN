@@ -497,10 +497,18 @@
     };
     // hint hand that taps / points at something (for "tap here" without words)
     M.hand = function (c, x, y, s, t) {
-        var d = Math.abs(Math.sin(t * 4)) * 16;
-        c.save(); c.translate(x + d * 0.4, y + d); c.scale(s, s); c.rotate(-0.4);
-        M.box(c, -14, -2, 28, 46, 12, '#fff', 4);
-        M.box(c, -8, -44, 15, 50, 7, '#fff', 4);
+        // the fingertip points at (x - 17s, y - 40s); rings spread from there whenever the finger "taps"
+        var d = Math.abs(Math.sin(t * 3)) * 26, zx = x - 17 * s, zy = y - 40 * s, k = (t * 3 / Math.PI) % 1, i;
+        for (i = 0; i < 2; i++) {
+            var r = (18 + (k + i * 0.35) * 62) * s, a = 1 - (k + i * 0.35);
+            if (a > 0) { c.beginPath(); c.arc(zx, zy, r, 0, TAU); c.lineWidth = 9 * s; c.strokeStyle = 'rgba(43,45,66,' + a * 0.35 + ')'; c.stroke(); c.lineWidth = 6 * s; c.strokeStyle = 'rgba(255,214,60,' + a + ')'; c.stroke(); }
+        }
+        c.save(); c.translate(zx + d * 0.5, zy + d); c.rotate(-0.42); c.scale(s * 1.5, s * 1.5); c.translate(0, 48);
+        M.box(c, 8, -14, 13, 34, 7, '#ffe0c2', 4); M.box(c, 16, -8, 13, 30, 7, '#ffe0c2', 4);      // folded fingers
+        M.box(c, -10, -50, 19, 66, 9, '#ffe0c2', 4);                                                  // pointing finger
+        M.box(c, -14, 0, 42, 40, 13, '#ffe0c2', 4); M.box(c, -26, 2, 17, 30, 8, '#ffe0c2', 4);        // palm, thumb
+        c.fillStyle = '#ffe0c2'; c.fillRect(-8, -4, 15, 14); c.fillRect(-13, 8, 12, 18);
+        M.box(c, -13, 34, 40, 18, 5, '#1d4ed8', 4);                                                   // cuff
         c.restore();
     };
 })();

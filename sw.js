@@ -1,7 +1,7 @@
 /* AutoFUN - sw.js: offline. The app files are stored at installation; a new version replaces them.
    VERSION, STAND and the list are written by tools\Update-Dateilisten.ps1 - do not edit by hand. */
-var VERSION = '1.2.0';
-var STAND = 'accee0e64c';
+var VERSION = '1.3.0';
+var STAND = 'ce4ffe09b0';
 var KERN = 'autofun-' + VERSION + '-' + STAND;
 var LISTE = [
     /* LISTE-ANFANG */
@@ -15,24 +15,28 @@ var LISTE = [
     'img/app-512.png',
     'img/app-maske-512.png',
     'js/fahrzeuge.js',
+    'js/feierabend.js',
     'js/fx.js',
     'js/kern.js',
     'js/mal.js',
     'js/nutzung-app.js',
     'js/nutzung.js',
     'js/spiele/alarm.js',
+    'js/spiele/baustelle.js',
     'js/spiele/cockpit.js',
     'js/spiele/stadt.js',
     'js/spiele/waschanlage.js',
     'js/start.js',
     'js/stimme.js',
     'js/ton.js',
+    'kukifex.json',
     'manifest.webmanifest'
     /* LISTE-ENDE */
 ];
 
 self.addEventListener('install', function (ev) {
-    ev.waitUntil(caches.open(KERN).then(function (c) { return c.addAll(LISTE); }).then(function () { return self.skipWaiting(); }));
+    ev.waitUntil(caches.open(KERN).then(function (c) { return c.addAll(LISTE.map(function (u) { return new Request(u, { cache: 'reload' }); }));   // past the browser cache: never mix files of two versions
+    }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (ev) {
     ev.waitUntil(caches.keys().then(function (namen) {

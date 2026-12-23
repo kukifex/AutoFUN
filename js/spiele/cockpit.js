@@ -282,6 +282,7 @@
         s.autos.push(a);
         return a;
     }
+    var VERKEHR_HALT = { ampel: 1, enten: 1, reh: 1, zebra: 1, bahn: 1, uebergang: 1, kuehe: 1, huehner: 1 };
     function verkehr(s, dt) {
         var wt = weltVon(s);
         if (!wt.verkehr) { s.autos.length = 0; return; }
@@ -299,7 +300,11 @@
             if (!platz && !halt && a.platzGemacht && a.d > 6) { a.platzGemacht = false; a.ziel = a.altSpur; a.v = a.vAlt || a.v; }
             a.spur = AF.hin(a.spur, a.ziel, dt, 1.8);
             var vz = a.v;
-            s.obj.forEach(function (o) { if (o.halt != null && blockiert(o) && o.d > a.d && o.d - a.d < 9) { vz = 0; } });
+            // other cars wait at traffic lights, crossings and for animals - not at MY bin, bus stop or broken car: there they
+            // would block the way and both would wait for ever (dead end found 2026-12-23)
+            s.obj.forEach(function (o) { if (o.halt != null && !HILFE[o.typ] && VERKEHR_HALT[o.typ] && blockiert(o) && o.d > a.d && o.d - a.d < 9) { vz = 0; } });
+            a.steht = vz === 0 && s.v < 0.3 && a.d < 6 ? (a.steht || 0) + dt : 0;
+            if (a.steht > 7 || a.frei) { a.frei = true; vz = Math.max(6, a.v); }        // whatever the reason: nobody stands in the way for long
             a.vJetzt = AF.hin(a.vJetzt != null ? a.vJetzt : a.v, vz, dt, 2);
             a.d += (a.vJetzt - s.v) * dt;
             if (Math.abs(a.spur - s.camX) < 0.55 && a.d < 3 && a.d > 0.4) { a.d = 3; }
@@ -357,8 +362,48 @@
         if (o.erinnern > 9) { o.erinnern = 0; AF.stimme.sag(satz); zeige(s, ziel, 4); }
     }
     function nichtFertig(o) { return o.phase !== 'fertig'; }
+    // ---- nobody gets stuck: an event that waits for one certain lever or button can also be solved by tapping the picture
+    // (the bin, the car, the bale ...), and after 15 s without progress the vehicle helps by itself ----
+    var HILFE = {
+        tonne: { aktion: 'heben' }, haltestelle: { aktion: 'tuer', zu: 'tuer' }, bahnhof: { aktion: 'tuer', zu: 'tuer' },
+        ballen: { aktion: 'ab-auf' }, panne: { aktion: 'ab-auf', haken: 'auf' }, schalung: { aktion: 'ab' }, landeplatz: { ueber: 'ab' }
+    };
+    function hilfeFuer(s) {
+        var o = s.ereignis, h = o && HILFE[o.typ];
+        if (o && o.typ === 'feuer') { return s.fz === 'feuerwehr' && o.staerke > 0 && o.d < 9 && !s.spritzt ? { o: o, art: 'spritz' } : null; }
+        return h && h[o.phase] && s.v < 0.6 ? { o: o, art: h[o.phase] } : null;
+    }
+    function helfe(s) {
+        var h = hilfeFuer(s); if (!h || s.selbst) { return false; }
+        s.wartet = 0; s.hinweis = null;
+        if (h.art === 'tuer' || h.art === 'heben') { s.druck[h.art] = s.t; drueck(s, h.art, knopf(s, h.art)); return true; }
+        if (h.art === 'spritz') { s.tank = Math.max(s.tank, 0.55); s.druck.wasser = s.t; FZG.feuerwehr.knopf(s, 'wasser'); s.spritztFuer = h.o; return true; }
+        if (!s.hebel.length) { return false; }
+        s.selbst = { id: s.hebel[0].id, o: h.o, phase: h.o.phase, auf: h.art === 'auf', dann: h.art === 'ab-auf', t: 0 };
+        return true;
+    }
+    function hilfeSchritt(s, dt) {
+        if (s.spritztFuer && s.spritztFuer.staerke <= 0) { s.spritztFuer = null; s.spritzt = false; stopp(s, 'wasserTon'); }      // the tapped fire is out
+        var id, z = s.selbst;
+        for (id in s.griffe) { if (s.griffe[id].art === 'hebel') { s.selbst = null; s.wartet = 0; return; } }      // the child takes over
+        if (z) {
+            z.t += dt;
+            s.hebelWert[z.id] = AF.hin(s.hebelWert[z.id], z.auf ? 0 : 1, dt, 5);
+            if (!z.auf && (z.o.phase !== z.phase || z.t > (z.dann ? 1.6 : 12))) { if (z.dann || z.o.typ !== 'landeplatz') { z.auf = true; z.t = 0; } else { s.selbst = null; } }
+            else if (z.auf && z.t > 1.6) { s.selbst = null; }
+            return;
+        }
+        var h = hilfeFuer(s);
+        if (!h || s.wartetAuf !== h.o || s.wartetPhase !== h.o.phase) { s.wartet = 0; s.wartetAuf = h && h.o; s.wartetPhase = h && h.o.phase; return; }
+        s.wartet += dt;
+        if (s.wartet > 15) { AF.stimme.sag('Ich helf dir!'); helfe(s); }
+    }
     function feierKlein(s) { AF.feier({ gross: false, x: s.w / 2, y: HOR + 40 }); }
-    function feierGross(s, satz) { AF.feier({ gross: true, x: s.w / 2, y: Math.max(200, HOR) }); if (satz) { AF.stimme.sag(satz, { vorrang: true }); } }
+    function feierGross(s, satz) {
+        AF.feier({ gross: true, x: s.w / 2, y: Math.max(200, HOR) });
+        if (satz) { AF.stimme.sag(satz, { vorrang: true }); }
+        if (AF.nutzung && s.fz) { AF.nutzung.ereignis('fahrzeug', s.fz, 'Aufgabe geschafft', FZG[s.fz].name); }
+    }
     // animals or people crossing the road: x moves from one side to the other while the vehicle waits
     function querung(s, o, dt, tempo, satzStart, satzEnde, ton, tonAbstand) {
         if (o.phase === 'warten' && o.d < 19) { o.phase = 'laufen'; o.laut = 0; AF.stimme.sag(satzStart, { vorrang: true }); }
@@ -710,9 +755,10 @@
         SCHLEIFEN.forEach(function (n) { stopp(s, n); });
         s.fz = id;
         AF.merk('cockpitFz', id);
+        if (AF.nutzung) { AF.nutzung.aktiv('fahrzeug', id, fz.name); }
         s.hebelWert = {}; s.fahr = { ox: 0, oy: 0 }; s.griffe = {};
         s.spritzt = false; s.kelleBis = -1; s.kelleHoch = 0; s.anhRueck = 0; s.tuer = 0; s.tuerZiel = 0; s.gast = null;
-        s.hoehe = 0.65; s.abgeschleppt = null; s.lenk = 0; s.gas = false; s.bremse = false;
+        s.hoehe = 0.65; s.abgeschleppt = null; s.lenk = 0; s.gas = false; s.bremse = false; s.weiter = false; s.fahrBis = 0; s.selbst = null; s.wartet = 0;
         s.an.blinkL = s.an.blinkR = false; s.an.rueckwarn = false; s.an.such = false; s.an.pflug = false; s.an.trommel = false;
         setzeKamera(s);
         layout(s);
@@ -730,6 +776,7 @@
         stopp(s, 'wasserTon');
         AF.ton.spiel('whoosh');
         AF.stimme.sag(FZG[id].satz, { vorrang: true });
+        if (AF.nutzung) { AF.nutzung.ereignis('fahrzeug', id, 'gewählt', FZG[id].name); }
     }
     function oeffneGarage(s) {
         s.garage = { t: 0, druck: null };
@@ -762,6 +809,7 @@
     function hinweisPunkt(s) {
         var z = s.hinweis.ziel, h;
         if (z === 'gas') { return s.L.gas || (s.L.fahr ? { x: s.L.fahr.x, y: s.L.fahr.y - 30 } : (hebelVon(s, 'regler') ? hinweisPunktHebel(hebelVon(s, 'regler'), 0) : null)); }
+        if (z === 'erde') { h = armZiele(s).haufen; return { x: h.x, y: h.y + 20 }; }
         if (z === 'fahr') { return s.L.fahr ? { x: s.L.fahr.x, y: s.L.fahr.y - 30 } : null; }
         if (z === 'hebel') { h = s.hebel[0]; return h ? hinweisPunktHebel(h, FZG[s.fz].hebelHinweis || 1) : null; }
         if (z === 'hebel2') { h = s.hebel[1] || s.hebel[0]; return h ? hinweisPunktHebel(h, 0) : null; }
@@ -789,6 +837,8 @@
             if (!FZG[id]) { id = 'feuerwehr'; }
             s.fz = null;
             setzeFahrzeug(s, id);
+            // 2026-12-23: the driving game starts with the vehicle choice (the last vehicle waits behind the garage)
+            if (!s.opts.demo && AF.param('testname') !== 'cockpit') { oeffneGarage(s); }
             setTimeout(function () {
                 if (s.aus || s.garage || s.wechsel) { return; }
                 var fz = FZG[s.fz];
@@ -841,11 +891,15 @@
         var gas = false, id;
         var haltFahr = false;
         for (id in s.griffe) { if (s.griffe[id].art === 'fahr') { haltFahr = true; } }
-        if (!haltFahr && s.L.fahr) { s.fahr.ox = AF.hin(s.fahr.ox, 0, dt, 8); s.fahr.oy = AF.hin(s.fahr.oy, 0, dt, 8); }
+        if (!haltFahr && s.L.fahr) { s.fahr.ox = AF.hin(s.fahr.ox, 0, dt, 8); s.fahr.oy = AF.hin(s.fahr.oy, s.t < s.fahrBis ? -s.L.fahr.hub : 0, dt, 8); }
         if (fz.antrieb === 'pedal') {
             gas = s.gas || s.autoGas;
-            if (s.bremse) { s.v -= 24 * dt; }
-            else if (gas) { s.v += (fz.vmax * 0.35 + (fz.vmax - s.v) * 0.55) * dt * (s.v < fz.vmax ? 1 : 0); }
+            // one tap on the gas is enough: the vehicle keeps rolling (s.weiter) until the brake is pressed, so both hands are
+            // free for wheel, siren and buttons. Holding the pedal drives faster.
+            var reise = s.weiter && !s.gas && !s.autoGas ? fz.vmax * 0.62 : fz.vmax;
+            gas = gas || s.weiter;
+            if (s.bremse) { s.v -= 24 * dt; s.weiter = false; }
+            else if (gas && s.v < reise) { s.v += (fz.vmax * 0.35 + (fz.vmax - s.v) * 0.55) * dt; }
             else { s.v -= 1.6 * dt; }
         } else if (fz.antrieb === 'regler') {
             var ziel = s.autoGas ? 0.7 : (1 - s.hebelWert.regler);
@@ -892,21 +946,22 @@
         var gerade = fz.welt === 'baustelle' || fz.welt === 'luft' || (s.ereignis && s.ereignis.d < 70) || s.tunnel || s.bruecke;
         s.kurve = AF.hin(s.kurve, gerade ? 0 : s.kurveZiel, dt, 0.5);
         s.gier += s.kurve * s.v * dt * 30;
-        for (i = s.obj.length - 1; i >= 0; i--) {
-            o = s.obj[i];
+        // over a copy: the switch (EV.weiche) replaces s.obj while it is being walked through (crash found 2026-12-23)
+        s.obj.slice().forEach(function (o) {
             o.d = o.P - s.strecke;
             if (o.d < 0.55) {
                 if (o.typ === 'weiche' && o.phase === 'kommt') { EV.weiche.schritt(s, o, 0); }
                 if (o === s.ereignis) { s.ereignis = null; s.naechstesEreignis = s.strecke + AF.zz(28, 50); }
                 if (s.arbeit && (o === s.arbeit.haufen || o === s.arbeit.kipper)) { s.arbeit = null; }
-                s.obj.splice(i, 1);
+                var wo = s.obj.indexOf(o); if (wo >= 0) { s.obj.splice(wo, 1); }
             }
-        }
+        });
         if (s.tunnel && s.strecke > s.tunnel.b + 2) { s.tunnel = null; }
         if (s.bruecke && s.strecke > s.bruecke.b + 2) { s.bruecke = null; }
         if (fz.pool && !s.ereignis && s.strecke + DFERN > s.naechstesEreignis) { neuesEreignis(s); }
         if (fz.welt === 'baustelle' && !s.arbeit) { neueArbeit(s, 15, true); }
         fuellen(s);
+        hilfeSchritt(s, dt);
         ereignisse(s, dt);
         verkehr(s, dt);
         s.obj.sort(function (a, b) { return b.d - a.d; });
@@ -998,14 +1053,14 @@
             if (dn < 0.3) { s.griffe[p.id] = { art: 'hupe' }; s.hupt = s.t; AF.ton.spiel('hupe', { art: fz.hupe, abstand: 150 }); hupWirkung(s); return; }
             if (dn < 1.18) { s.griffe[p.id] = { art: 'rad', w: Math.atan2(dy, dx) }; return; }
         }
-        if (L.gas && inPedal(p, L.gas)) { s.griffe[p.id] = { art: 'gas' }; s.gas = true; AF.ton.spiel('klick'); s.hinweis = null; return; }
-        if (L.bremse && inPedal(p, L.bremse)) { s.griffe[p.id] = { art: 'bremse' }; s.bremse = true; AF.ton.spiel(s.v > 7 ? 'quietsch' : 'klick'); return; }
+        if (L.gas && inPedal(p, L.gas)) { s.griffe[p.id] = { art: 'gas' }; s.gas = true; s.weiter = true; AF.ton.spiel('klick'); s.hinweis = null; return; }
+        if (L.bremse && inPedal(p, L.bremse)) { s.griffe[p.id] = { art: 'bremse' }; s.bremse = true; s.weiter = false; AF.ton.spiel(s.v > 7 ? 'quietsch' : 'klick'); return; }
         for (i = 0; i < s.hebel.length; i++) {
             var h = s.hebel[i];
             if (Math.abs(p.x - h.x) < 92 && p.y > h.y0 - 60 && p.y < h.y1 + 50) { s.griffe[p.id] = { art: 'hebel', id: h.id }; setzeHebel(s, h, p.y); AF.ton.spiel('klick'); s.hinweis = null; return; }
         }
         if (L.fahr && trifft(p, L.fahr.x + s.fahr.ox, L.fahr.y + s.fahr.oy, 95)) {
-            s.griffe[p.id] = { art: 'fahr', x0: p.x - s.fahr.ox, y0: p.y - s.fahr.oy }; AF.ton.spiel('klick'); s.hinweis = null; return;
+            s.griffe[p.id] = { art: 'fahr', x0: p.x - s.fahr.ox, y0: p.y - s.fahr.oy, px: p.x, py: p.y, ab: s.t }; AF.ton.spiel('klick'); s.hinweis = null; return;
         }
         for (i = 0; i < s.knoepfe.length; i++) {
             var k = s.knoepfe[i];
@@ -1028,6 +1083,8 @@
             }
         }
         if (p.y < FUSS) {
+            if (fz.welttipp && fz.welttipp(s, p)) { return; }
+            if (helfe(s)) { AF.ton.spiel('plopp'); s.fx.spritz('stern', p.x, p.y, 7, { streu: 240 }); return; }
             var getroffen = false;
             s.autos.forEach(function (a) {
                 var U = F / a.d, ax = xV(s, a.d, a.spur), ay = yV(a.d);
@@ -1060,6 +1117,8 @@
     function hoch(s, p) {
         var g = s.griffe[p.id]; if (!g) { return; }
         delete s.griffe[p.id];
+        // the drive lever was only tapped, not pushed: it moves by itself for a while (a small child taps first)
+        if (g.art === 'fahr' && s.t - g.ab < 0.5 && AF.abst(p.x, p.y, g.px, g.py) < 26) { s.fahrBis = s.t + (FZG[s.fz].antrieb === 'flug' ? 5 : 3); }
         if (g.art === 'gas') { s.gas = Object.keys(s.griffe).some(function (k) { return s.griffe[k].art === 'gas'; }); }
         if (g.art === 'bremse' || (g.art === 'knopf' && g.id === 'bremse')) { s.bremse = Object.keys(s.griffe).some(function (k) { return s.griffe[k].art === 'bremse' || s.griffe[k].id === 'bremse'; }); }
         if (g.art === 'knopf' && g.id === 'wasser') { s.spritzt = false; stopp(s, 'wasserTon'); }
@@ -2407,7 +2466,7 @@
         }
         if (L.rad) { maleLenkrad(s, c); }
         if (L.bremse) { pedal(c, L.bremse, s.bremse, '#e63946', 'stop'); }
-        if (L.gas) { pedal(c, L.gas, s.gas || s.autoGas, '#52b788', 'gas'); }
+        if (L.gas) { pedal(c, L.gas, s.gas || s.autoGas || s.weiter, '#52b788', 'gas'); }
         if (fz.dynamisch) { fz.dynamisch(s, c); }
         s.hebel.forEach(function (h) { maleHebel(s, c, h); });
         if (L.fahr) { maleFahrhebel(s, c, L.fahr, fz.fahrStil); }
@@ -3062,7 +3121,15 @@
             if (q.id === 'kamera') { AF.ton.spiel('rueckwarn'); return true; }
             return false;
         },
-        schritt: function (s, dt) { baggern(s, dt); }
+        // a tap on the picture digs by itself: lower, scoop, lift, swing, tip into the truck. The levers still do it by hand.
+        welttipp: function (s, p) {
+            var a = s.arbeit;
+            if (!a || !a.haufen || a.haufen.anfahrt || a.haufen.d > 9 || a.haufen.d < 1.2) { s.fahrBis = s.t + 3; AF.ton.spiel('hupe', { art: 'bagger' }); s.fx.spritz('staub', p.x, p.y, 4, { streu: 60 }); return true; }
+            if (!s.arm.auto) { s.arm.auto = true; AF.ton.spiel('plopp'); } else { AF.ton.spiel('klong', { laut: 0.6 }); }
+            s.fx.spritz('erde', p.x, p.y, 5, { vy: -160, streu: 120 }); s.hinweis = null;
+            return true;
+        },
+        schritt: function (s, dt) { baggerSelbst(s, dt); baggern(s, dt); }
     };
     function armZiele(s) {
         var a = s.arbeit, W = s.w, p = { x: W * 0.42, y: yV(3.2) }, k = { x: W * 0.72, y: HOR - 30 }, kipperDa = false;
@@ -3076,6 +3143,25 @@
             kipperDa = true;
         }
         return { haufen: p, kipper: k, kipperDa: kipperDa };
+    }
+    function baggerSelbst(s, dt) {
+        var A = s.arm, hw = s.hebelWert, a = s.arbeit, id, hand = false;
+        for (id in s.griffe) { if (s.griffe[id].art === 'hebel') { hand = true; } }
+        if (hand) { A.auto = false; A.leer = 0; return; }
+        if (!A.auto) {
+            A.leer = (A.leer || 0) + dt;      // nobody digs: point at the earth
+            if (A.leer > 6 && a && a.haufen && !a.haufen.anfahrt && a.haufen.d < 9 && !s.hinweis) { A.leer = 0; zeige(s, 'erde', 3.5); }
+            return;
+        }
+        A.leer = 0;
+        if (!A.voll) {
+            if (a && a.haufen && a.haufen.menge <= 0) { return; }        // a new heap is on its way
+            hw.h1 = AF.hin(hw.h1, 1, dt, 6); hw.h2 = AF.hin(hw.h2, 0.7, dt, 6); A.trug = false;
+        } else {
+            A.trug = true;
+            if (A.schwenk < 0.85) { hw.h1 = AF.hin(hw.h1, 0.12, dt, 6); hw.h2 = AF.hin(hw.h2, 0.9, dt, 6); }
+            else { hw.h1 = AF.hin(hw.h1, 0.35, dt, 6); if (A.amKipper > 0.35) { hw.h2 = 0.1; A.auto = false; } }
+        }
     }
     function baggerSpitze(s) {
         var z = armZiele(s), A = s.arm;
@@ -3100,7 +3186,7 @@
             s.fx.spritz('erde', sp.x, sp.y + 30, 14, { vy: -300, streu: 200 });
             s.fx.spritz('staub', sp.x, sp.y + 40, 5, { vy: -40, streu: 60 });
             if (a && a.haufen && a.haufen.d < 9 && a.haufen.menge > 0) { a.haufen.menge -= 1; if (a.haufen.menge <= 0) { a.haufen.neuIn = 2.2; } }
-            zeige(s, 'hebelOben', 3);
+            if (!A.auto) { zeige(s, 'hebelOben', 3); }
         }
         if (A.voll && A.schwenk > 0.85) {
             A.amKipper += dt;
@@ -3132,7 +3218,7 @@
             a.haufen.neuIn -= dt;
             if (a.haufen.neuIn <= 0) { a.haufen.neuIn = null; a.haufen.menge = 4; AF.ton.spiel('plopp'); var hp = armZiele(s).haufen; s.fx.spritz('staub', hp.x, hp.y, 10, { vy: -60, streu: 120 }); }
         }
-        if (a && a.haufen && a.haufen.anfahrt && s.v < 0.1 && a.haufen.d - a.haufen.halt < 0.3) { a.haufen.anfahrt = false; AF.stimme.sag('Da ist Erde! Grab sie in den Kipper!'); zeige(s, 'hebel', 4); }
+        if (a && a.haufen && a.haufen.anfahrt && s.v < 0.1 && a.haufen.d - a.haufen.halt < 0.3) { a.haufen.anfahrt = false; AF.stimme.sag('Da ist Erde! Tipp drauf und lade den Kipper voll!'); zeige(s, 'erde', 5); }
     }
     function maleArm3D(s, c) {
         var W = s.w, A = s.arm, sp = baggerSpitze(s);

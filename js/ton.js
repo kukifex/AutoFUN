@@ -17,7 +17,9 @@
             komp.threshold.value = -14; komp.knee.value = 12; komp.ratio.value = 5; komp.attack.value = 0.004; komp.release.value = 0.2;
             haupt = ac.createGain();
             haupt.gain.value = AF.einst.ton ? 0.85 : 0;
-            haupt.connect(komp); komp.connect(ac.destination);
+            // nothing below 80 Hz: tablet speakers cannot play it, but it would push the compressor and make everything else quieter
+            var tief = ac.createBiquadFilter(); tief.type = 'highpass'; tief.frequency.value = 80; tief.Q.value = 0.7;
+            haupt.connect(tief); tief.connect(komp); komp.connect(ac.destination);
             var n = ac.sampleRate * 2, i;
             rauschPuffer = ac.createBuffer(1, n, ac.sampleRate);
             var d = rauschPuffer.getChannelData(0);
@@ -41,6 +43,20 @@
     T.an = function (ja) {
         AF.einst.ton = !!ja;
         if (haupt) { haupt.gain.setTargetAtTime(ja ? 0.85 : 0, ac.currentTime, 0.05); }
+    };
+    // quieter while the voice speaks, so the child understands the task next to siren and engine (called by stimme.js)
+    var geduckt = false;
+    T.ducken = function (ja) {
+        if (!haupt || !AF.einst.ton || geduckt === !!ja) { return; }
+        geduckt = !!ja;
+        haupt.gain.setTargetAtTime(ja ? 0.32 : 0.85, ac.currentTime, ja ? 0.06 : 0.25);
+    };
+    // Mix: factor per sound, measured with tests\t-ton.js on a model of a tablet speaker (2026-12-23). Aim, loudest 0.3 s:
+    // events about -13 dB, touches about -20 dB, loops -17 (siren) to -22 dB (engine).
+    var PEGEL = {
+        whoosh: 2.6, klick: 2.4, ratsche: 3.2, schrauber: 1.6, glocke: 1.3, klatschen: 3.6, quietsch: 1.3, rueckwarn: 2.2, tor: 3.4, funk: 1.8,
+        blinker: 4, tack: 4, steine: 1.3, spray: 1.7, schnapp: 2.2, sprung: 1.6, miau: 1.7, wuff: 1.9, quak: 2.4, piep: 1.9, kikeriki: 1.7, eis: 2.6,
+        lachen: 1.5, spritzer: 2.4, knacks: 3, tropf: 1.6, ding: 0.75, dingdong: 0.75, uhr: 0.75, bahnglocke: 0.75, boing: 0.7, hupe: 0.85, muh: 0.9, platsch: 1.3
     };
 
     // ---------- building blocks ----------
@@ -184,20 +200,22 @@
         blinker: function (t) { rausch(t, 0.015, 0.4, 'bandpass', 2500, 2500, 6); },
         tack: function (t) { rausch(t, 0.02, 0.35, 'bandpass', 1500, 1500, 6); },
         motorstart: function (t) {
-            var i; for (i = 0; i < 5; i++) { rausch(t + i * 0.11, 0.08, 0.2, 'lowpass', 400, 200, 1); ton('sawtooth', 55, 45, t + i * 0.11, 0.08, 0.12); }
-            var o = ton('sawtooth', 40, 0, t + 0.55, 0.7, 0.25, null, 0.02);
-            o.frequency.setValueAtTime(40, t + 0.55); o.frequency.exponentialRampToValueAtTime(110, t + 0.8); o.frequency.exponentialRampToValueAtTime(48, t + 1.25);
+            // starter: "nyeh nyeh nyeh", then the engine catches and revs up once
+            var i; for (i = 0; i < 4; i++) { var a = ton('sawtooth', 190, 0, t + i * 0.13, 0.11, 0.13); a.frequency.setValueAtTime(170, t + i * 0.13); a.frequency.linearRampToValueAtTime(270, t + i * 0.13 + 0.09); rausch(t + i * 0.13, 0.09, 0.22, 'bandpass', 900, 700, 1); }
+            var bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 650; bp.Q.value = 0.5; bp.connect(haupt);
+            var o = ton('sawtooth', 60, 0, t + 0.55, 0.9, 1.1, bp, 0.02);
+            o.frequency.setValueAtTime(55, t + 0.55); o.frequency.exponentialRampToValueAtTime(170, t + 0.85); o.frequency.exponentialRampToValueAtTime(70, t + 1.4);
         },
-        steine: function (t) { var i; for (i = 0; i < 9; i++) { var tt = t + Math.random() * 0.45; rausch(tt, 0.06, AF.zz(0.15, 0.35), 'bandpass', AF.zz(400, 1400), 0, 3); ton('sine', AF.zz(150, 300), 80, tt, 0.06, 0.12); } },
-        erde: function (t) { rausch(t, 0.7, 0.4, 'lowpass', 600, 120, 1, null, 0.04); EINZEL.steine(t + 0.1); },
+        steine: function (t) { var i; for (i = 0; i < 11; i++) { var tt = t + Math.random() * 0.45, f = AF.zz(700, 1900); rausch(tt, 0.07, AF.zz(0.35, 0.8), 'bandpass', f, f * 0.7, 4); ton('triangle', f * 0.6, f * 0.4, tt, 0.05, 0.16); } },
+        erde: function (t) { rausch(t, 0.7, 0.55, 'bandpass', 1100, 420, 0.7, null, 0.04); EINZEL.steine(t + 0.1); },
         platsch: function (t) { rausch(t, 0.35, 0.45, 'lowpass', 2500, 300, 1, null, 0.005); ton('sine', 300, 90, t, 0.18, 0.3); },
         zisch: function (t) { rausch(t, 0.7, 0.3, 'highpass', 3000, 6000, 1, null, 0.02); },
         tropf: function (t) { var f = AF.zz(900, 1600); ton('sine', f, f * 2, t, 0.05, 0.2); },
         spray: function (t) { rausch(t, 0.25, 0.25, 'highpass', 5000, 5000, 1, null, 0.02); },
         schnapp: function (t) { rausch(t, 0.03, 0.5, 'bandpass', 2200, 2200, 3); ton('square', 900, 300, t, 0.04, 0.12); },
         sprung: function (t) { ton('square', 300, 800, t, 0.15, 0.12); },
-        klong: function (t) { ton('triangle', 180, 160, t, 0.35, 0.35); rausch(t, 0.05, 0.2, 'bandpass', 900, 900, 2); },   // metal thud
-        tuer: function (t) { rausch(t, 0.08, 0.35, 'lowpass', 900, 300, 1); ton('sine', 120, 70, t, 0.12, 0.3); },             // car door shut
+        klong: function (t) { ton('triangle', 210, 180, t, 0.3, 0.25); [523, 834, 1310].forEach(function (f, i) { ton('sine', f, f * 0.985, t, 0.4 - i * 0.09, 0.2 / (i + 1)); }); rausch(t, 0.05, 0.35, 'bandpass', 1500, 1100, 2); },   // metal thud
+        tuer: function (t) { rausch(t, 0.1, 0.9, 'bandpass', 950, 420, 1); ton('triangle', 330, 150, t, 0.12, 0.4); rausch(t + 0.06, 0.03, 0.5, 'bandpass', 2300, 2300, 3); },   // car door shut
         miau: function (t) {
             var o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
             o.type = 'sawtooth'; f.type = 'bandpass'; f.Q.value = 4;
@@ -249,7 +267,7 @@
         eis: function (t) { melodie([[72, 1], [76, 1], [79, 1], [84, 2], [79, 1], [84, 3]], t, 0.13, 'square', 0.07); },   // ice-cream van chime
         uhr: function (t) { EINZEL.dingdong(t); EINZEL.dingdong(t + 0.8); },
         lachen: function (t) { var i; for (i = 0; i < 4; i++) { ton('triangle', 700 - i * 40, 500 - i * 40, t + i * 0.13, 0.09, 0.2); } },   // "hihihi"
-        trommel: function (t) { rausch(t, 0.15, 0.4, 'lowpass', 200, 80, 1); ton('sine', 120, 50, t, 0.15, 0.4); },
+        trommel: function (t) { rausch(t, 0.08, 0.7, 'bandpass', 900, 350, 1); ton('triangle', 420, 130, t, 0.16, 0.45); },
         spritzer: function (t) { rausch(t, 0.18, 0.3, 'bandpass', 3000, 1200, 1); },
         knacks: function (t) { rausch(t, 0.03, 0.4, 'bandpass', 1200, 1200, 2); },
         quiek: function (t) { ton('sine', 1700, 2600, t, 0.09, 0.22); ton('sine', 2100, 3000, t + 0.12, 0.08, 0.18); }   // mouse squeak
@@ -261,39 +279,47 @@
         var fn = EINZEL[name];
         if (!fn) { AF.fehl('Unbekannter Ton ' + name); return; }
         if (gedrosselt(name, (opt && opt.abstand) || 45)) { return; }
-        try { fn(a.currentTime + 0.005, opt || {}); } catch (e) { /* sound is never worth an error */ }
+        // every sound is built on 'haupt'; for its mix factor it gets its own gain in between while it is built
+        var bus = haupt, pegel = (PEGEL[name] || 1) * ((opt && opt.laut) || 1), eigen = null;
+        try {
+            if (pegel !== 1) { eigen = a.createGain(); eigen.gain.value = pegel; eigen.connect(bus); haupt = eigen; }
+            fn(a.currentTime + 0.005, opt || {});
+        } catch (e) { /* sound is never worth an error */ }
+        haupt = bus;
+        if (eigen) { setTimeout(function () { try { eigen.disconnect(); } catch (e) { /* ignore */ } }, 4000); }
     };
 
     // ---------- loops ----------
     // each maker gets (ziel gain node, opt) and returns { setze(name, wert), stopp(t), tick(t)? }
     var SCHLEIFE = {
         motor: function (ziel, o) {
-            // art: auto | lkw | bagger | motorrad | bus. gas 0..1
-            var art = o.art || 'auto';
-            var basis = { auto: 38, lkw: 26, bagger: 22, motorrad: 55, bus: 28, traktor: 20 }[art] || 32;
-            var o1 = ac.createOscillator(), o2 = ac.createOscillator(), lp = ac.createBiquadFilter(), am = ac.createGain(), lfo = ac.createOscillator(), lfoG = ac.createGain();
-            o1.type = 'sawtooth'; o2.type = 'square';
-            lp.type = 'lowpass'; lp.Q.value = 3;
-            am.gain.value = 0.6;
-            lfo.type = 'sine'; lfoG.gain.value = 0.4;
-            lfo.connect(lfoG); lfoG.connect(am.gain);
-            o1.connect(lp); o2.connect(lp); lp.connect(am); am.connect(ziel);
-            var r = rauschQuelle(), rf = ac.createBiquadFilter(), rg = ac.createGain();
-            rf.type = 'bandpass'; rf.frequency.value = 300; rf.Q.value = 1; rg.gain.value = 0.25;
-            r.connect(rf); rf.connect(rg); rg.connect(am);
-            function gas(g, t) {
-                var f = basis * (1 + g * 2.2);
-                o1.frequency.setTargetAtTime(f, t, 0.12); o2.frequency.setTargetAtTime(f * 0.5, t, 0.12);
-                lfo.frequency.setTargetAtTime(f * 0.5, t, 0.12);
-                lp.frequency.setTargetAtTime(220 + g * 1300, t, 0.12);
-                rf.frequency.setTargetAtTime(250 + g * 900, t, 0.12);
+            // art: auto | lkw | bagger | bus | traktor. gas 0..1. A train of combustion pulses (sawtooth plus noise in the
+            // same rhythm) rings three resonances of the body: the ear hears a deep engine, the energy lies at 200-1500 Hz
+            // where a tablet speaker works. Each kind has its own rhythm and body, so it can be told apart with closed eyes.
+            var ART = {
+                auto: { f: 34, hub: 2.4, koerper: [240, 560, 1250], q: 2.2, r: 0.35 }, bus: { f: 25, hub: 1.7, koerper: [190, 430, 900], q: 2.5, r: 0.45 },
+                lkw: { f: 21, hub: 1.7, koerper: [170, 400, 820], q: 3, r: 0.6 }, bagger: { f: 17, hub: 1.3, koerper: [210, 520, 1050], q: 4, r: 0.9 },
+                traktor: { f: 9, hub: 1.5, koerper: [260, 620, 980], q: 5, r: 1.1 }
+            };
+            var a = ART[o.art] || ART.auto, t = ac.currentTime;
+            var puls = ac.createOscillator(), mix = ac.createGain(), r = rauschQuelle(), rg = ac.createGain(), rhy = ac.createGain();
+            puls.type = 'sawtooth'; mix.gain.value = 1;
+            puls.connect(mix);
+            rg.gain.value = 0; rhy.gain.value = a.r; puls.connect(rhy); rhy.connect(rg.gain); r.connect(rg); rg.connect(mix);
+            var filter = a.koerper.map(function (f, i) {
+                var b = ac.createBiquadFilter(), g = ac.createGain();
+                b.type = 'bandpass'; b.frequency.value = f; b.Q.value = a.q; g.gain.value = [1.5, 1.8, 1.1][i];
+                mix.connect(b); b.connect(g); g.connect(ziel); return b;
+            });
+            function gas(g, z) {
+                puls.frequency.setTargetAtTime(a.f * (1 + g * a.hub), z, 0.14);
+                filter.forEach(function (b, i) { b.frequency.setTargetAtTime(a.koerper[i] * (1 + g * 0.45), z, 0.14); });
             }
-            var t = ac.currentTime; gas(o.gas || 0, t); o1.frequency.value = basis; o2.frequency.value = basis / 2;
-            [o1, o2, lfo].forEach(function (x) { x.start(t); }); r.start(t);
+            puls.frequency.value = a.f; gas(o.gas || 0, t); puls.start(t); r.start(t);
             return {
-                laut: 0.32,
+                laut: 0.3,
                 setze: function (n, w) { if (n === 'gas') { gas(AF.klemm(w, 0, 1), ac.currentTime); } },
-                stopp: function (t2) { [o1, o2, lfo, r].forEach(function (x) { x.stop(t2); }); }
+                stopp: function (t2) { puls.stop(t2); r.stop(t2); }
             };
         },
         sirene: function (ziel, o) {
@@ -411,9 +437,9 @@
         },
         mischer: function (ziel) {                // cement mixer drum: low rumble with a slow swell
             var o = ac.createOscillator(), lp = ac.createBiquadFilter(), am = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
-            o.type = 'sawtooth'; o.frequency.value = 45; lp.type = 'lowpass'; lp.frequency.value = 260; am.gain.value = 0.6; lfo.frequency.value = 1.2; lg.gain.value = 0.35;
+            o.type = 'sawtooth'; o.frequency.value = 62; lp.type = 'bandpass'; lp.Q.value = 0.6; lp.frequency.value = 480; am.gain.value = 0.6; lfo.frequency.value = 1.2; lg.gain.value = 0.35;
             lfo.connect(lg); lg.connect(am.gain); o.connect(lp); lp.connect(am); am.connect(ziel);
-            var r = rauschQuelle(), rf = ac.createBiquadFilter(); rf.type = 'lowpass'; rf.frequency.value = 400; r.connect(rf); rf.connect(am);
+            var r = rauschQuelle(), rf = ac.createBiquadFilter(); rf.type = 'bandpass'; rf.frequency.value = 900; r.connect(rf); rf.connect(am);
             var t = ac.currentTime; o.start(t); lfo.start(t); r.start(t);
             return { laut: 0.35, setze: function () { }, stopp: function (t2) { o.stop(t2); lfo.stop(t2); r.stop(t2); } };
         },
@@ -447,7 +473,9 @@
                 { b: 0.2, m: [[72, 1], [72, 1], [79, 1], [79, 1], [81, 1], [81, 1], [79, 2], [77, 1], [77, 1], [76, 1], [76, 1], [74, 1], [74, 1], [72, 2]], bass: [48, 53, 48, 55] },
                 { b: 0.17, m: [[67, 1], [72, 1], [76, 1], [72, 1], [74, 2], [71, 2], [72, 1], [76, 1], [79, 1], [76, 1], [77, 2], [74, 2]], bass: [48, 43, 48, 43] },
                 { b: 0.15, m: [[76, 1], [74, 1], [72, 1], [74, 1], [76, 1], [76, 1], [76, 2], [74, 1], [74, 1], [74, 2], [76, 1], [79, 1], [79, 2]], bass: [48, 55, 48, 55] },
-                { b: 0.14, m: [[60, 1], [64, 1], [67, 1], [72, 1], [71, 1], [67, 1], [64, 1], [67, 1], [69, 2], [65, 2], [67, 2], [0, 2]], bass: [48, 52, 53, 55] }
+                { b: 0.14, m: [[60, 1], [64, 1], [67, 1], [72, 1], [71, 1], [67, 1], [64, 1], [67, 1], [69, 2], [65, 2], [67, 2], [0, 2]], bass: [48, 52, 53, 55] },
+                // 4 = lullaby (feierabend.js): slow, soft, no drum
+                { b: 0.42, leise: true, m: [[67, 2], [64, 1], [67, 2], [64, 1], [69, 1], [67, 1], [65, 1], [64, 3], [65, 2], [62, 1], [65, 2], [62, 1], [64, 1], [62, 1], [60, 1], [60, 3]], bass: [48, 55, 48, 55, 53, 55, 48, 48] }
             ];
             var st = stuecke[(o.stueck || 0) % stuecke.length];
             var naechst = 0, i = 0, takt = 0, bassNaechst = 0, gesamt = 0;
@@ -458,13 +486,13 @@
                     if (!naechst) { naechst = t + 0.05; bassNaechst = naechst; }
                     while (naechst < t + 0.12) {
                         var n = st.m[i % st.m.length];
-                        if (n[0]) { ton('square', note(n[0]), 0, naechst, n[1] * st.b * 0.8, 0.07, ziel, 0.005); ton('triangle', note(n[0] + 12), 0, naechst, n[1] * st.b * 0.5, 0.05, ziel, 0.005); }
+                        if (n[0] && st.leise) { ton('sine', note(n[0]), 0, naechst, n[1] * st.b * 1.3, 0.3, ziel, 0.03); ton('triangle', note(n[0] + 12), 0, naechst, n[1] * st.b * 0.9, 0.05, ziel, 0.02); } else if (n[0]) { ton('square', note(n[0]), 0, naechst, n[1] * st.b * 0.8, 0.07, ziel, 0.005); ton('triangle', note(n[0] + 12), 0, naechst, n[1] * st.b * 0.5, 0.05, ziel, 0.005); }
                         naechst += n[1] * st.b; i++;
                     }
                     while (bassNaechst < t + 0.12) {
                         var bn = st.bass[takt % st.bass.length];
                         ton('triangle', note(bn), 0, bassNaechst, st.b * 1.8, 0.2, ziel, 0.01);
-                        if (takt % 2 === 0) { rausch(bassNaechst, 0.06, 0.12, 'lowpass', 160, 80, 1, ziel); } else { rausch(bassNaechst, 0.04, 0.06, 'highpass', 6000, 6000, 1, ziel); }
+                        if (st.leise) { /* no drum */ } else if (takt % 2 === 0) { rausch(bassNaechst, 0.06, 0.12, 'lowpass', 160, 80, 1, ziel); } else { rausch(bassNaechst, 0.04, 0.06, 'highpass', 6000, 6000, 1, ziel); }
                         bassNaechst += st.b * 2; takt++;
                     }
                 },
