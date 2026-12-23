@@ -1,7 +1,7 @@
 /* AutoFUN - sw.js: offline. The app files are stored at installation; a new version replaces them.
    VERSION, STAND and the list are written by tools\Update-Dateilisten.ps1 - do not edit by hand. */
-var VERSION = '1.0.0';
-var STAND = '9823816f24';
+var VERSION = '1.1.0';
+var STAND = '788334936c';
 var KERN = 'autofun-' + VERSION + '-' + STAND;
 var LISTE = [
     /* LISTE-ANFANG */
