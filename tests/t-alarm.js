@@ -18,7 +18,11 @@
         });
     }
     function S() { return AF.jetzt; }
-    function Z(art, x, y, id) { AF.testZeiger(art, x, y, id || 1); }
+    // mission scenes are zoomed: positions of the game state are converted to the screen here
+    function Z(art, x, y, id) {
+        var s = S(), p = (s && s.phase === 'einsatz' && s.m && s.zuBild) ? s.zuBild(x, y) : { x: x, y: y };
+        AF.testZeiger(art, p.x, p.y, id || 1);
+    }
     function tipp(x, y, id) { Z('pointerdown', x, y, id); Z('pointerup', x, y, id); }
     // hold a finger at (x, y) (with a little jitter) until fn() is true or ms passed
     function halte(x, y, ms, fn, id) {

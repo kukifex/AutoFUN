@@ -47,9 +47,11 @@
         Object.keys(AF.spiele).forEach(function (id) { var k = AF.spiele[id].kachel; if (k) { platz[k.platz] = id; } });
         pruef('Kacheln 1-4 belegt', platz[1] === 'alarm' && platz[2] === 'cockpit' && platz[3] === 'waschanlage' && platz[4] === 'stadt', JSON.stringify(platz));
         pruef('Kacheln 5 und 6 frei (grau)', !platz[5] && !platz[6]);
-        var b = bildprobe();
-        pruef('Startbildschirm ist gemalt', b.streu > 10, 'Streuung ' + b.streu.toFixed(0));
-        return warte(300);
+        // the first frame may come late on a slow (software-rendered) browser: wait for it
+        return bis(function () { return bildprobe().streu > 10; }, 3000).then(function (ok) {
+            pruef('Startbildschirm ist gemalt', ok, 'Streuung ' + bildprobe().streu.toFixed(0));
+            return warte(300);
+        });
     });
     SPIELE.forEach(function (id) {
         kette = kette.then(function () {

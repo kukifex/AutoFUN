@@ -225,7 +225,17 @@
                 if (P > s.zoneBis) { s.zone = AF.wahl(['land', 'dorf', 'wald'].filter(function (z) { return z !== s.zone; })); s.zoneBis = P + AF.zz(70, 110); }
                 if (frei(s, P)) {
                     var r = Math.random();
-                    if (s.zone === 'wald') { obj(s, 'tanne', P, seite * AF.zz(1.8, 3.6)); }
+                    if (s.zone === 'hafen') {
+                        // after the switch to the left: water with ships and cranes on the left, container stacks on the right
+                        if (r < 0.35) { obj(s, 'schiff', P, -AF.zz(3.4, 5), { farbe: AF.wahl(['#1d4ed8', '#e63946', '#2a9d8f']) }); }
+                        else if (r < 0.6) { obj(s, 'hafenkran', P, -AF.zz(2.3, 2.8)); }
+                        else { obj(s, 'containerStapel', P, AF.zz(2.2, 3.4)); }
+                    } else if (s.zone === 'berge') {
+                        // after the switch to the right: mountains and pine forest, a tunnel follows
+                        if (r < 0.45) { obj(s, 'berg', P, seite * AF.zz(4.5, 8), { schnee: Math.random() < 0.7 }); }
+                        else { obj(s, 'tanne', P, seite * AF.zz(1.8, 3.6)); }
+                    }
+                    else if (s.zone === 'wald') { obj(s, 'tanne', P, seite * AF.zz(1.8, 3.6)); }
                     else if (s.zone === 'dorf' && r < 0.6) { obj(s, 'haus', P, seite * AF.zz(2.4, 3.4), { farbe: hausFarbe(), dach: dachFarbe() }); }
                     else if (r < 0.75) { obj(s, 'baum', P, seite * AF.zz(1.9, 3.6), { art: Math.random() < 0.6 ? 0 : 2 }); }
                     else { obj(s, 'kuhDeko', P, seite * AF.zz(2.5, 4), { blick: 1, farbe: '#ffffff' }); }
@@ -295,6 +305,48 @@
             if (Math.abs(a.spur - s.camX) < 0.55 && a.d < 3 && a.d > 0.4) { a.d = 3; }
             if (a.d > DFERN + 10 || a.d < 0.6) { s.autos.splice(i, 1); }
         }
+    }
+
+    // ---------- particles that live in the world: anchored to a road position, they pass by with the scenery ----------
+    var WFX = {
+        rauch: { dauer: [1.6, 2.6], r: [0.16, 0.3], vh: 0.55, wachs: 0.3, farbe: ['#6c757d', '#868e96', '#adb5bd'], alpha: 0.55 },
+        dampf: { dauer: [1.0, 1.7], r: [0.12, 0.22], vh: 0.6, wachs: 0.35, farbe: ['#ffffff', '#f1f3f5'], alpha: 0.85 },
+        wasser: { dauer: [0.5, 0.9], r: [0.03, 0.06], vh: 1.4, g: 4.5, farbe: ['#4cc9f0', '#90e0ef', '#48cae4'], alpha: 1 },
+        staub: { dauer: [0.7, 1.2], r: [0.12, 0.22], vh: 0.15, wachs: 0.3, farbe: ['#c9a27c', '#b08968'], alpha: 0.6 }
+    };
+    function weltFx(s, typ, d, x, h, n, o) {
+        var a = WFX[typ], i;
+        o = o || {};
+        if (!s.wfx) { s.wfx = []; }
+        for (i = 0; i < n; i++) {
+            if (s.wfx.length > 260) { s.wfx.shift(); }
+            s.wfx.push({
+                typ: typ, P: s.strecke + d + AF.zz(-0.08, 0.08), x: x + AF.zz(-1, 1) * (o.streu || 0.12), h: h,
+                vx: AF.zz(-1, 1) * (o.seit || 0.12), vd: AF.zz(-1, 1) * (o.seit || 0.12) * 0.5, vh: a.vh * AF.zz(0.6, 1.3) * (o.hoch || 1),
+                r: AF.zz(a.r[0], a.r[1]) * (o.r || 1), t: 0, dauer: AF.zz(a.dauer[0], a.dauer[1]), farbe: AF.wahl(a.farbe)
+            });
+        }
+    }
+    function weltFxSchritt(s, dt) {
+        if (!s.wfx) { return; }
+        s.wfx = s.wfx.filter(function (p) {
+            var a = WFX[p.typ];
+            p.t += dt; p.x += p.vx * dt; p.P += p.vd * dt; p.h += p.vh * dt;
+            if (a.g) { p.vh -= a.g * dt; }
+            if (a.wachs) { p.r += a.wachs * dt * 0.4; }
+            return p.t < p.dauer && p.h > -0.05 && p.P - s.strecke > DNAH;
+        });
+    }
+    function weltFxMale(s, c) {
+        if (!s.wfx || !s.wfx.length) { return; }
+        s.wfx.forEach(function (p) {
+            var d = p.P - s.strecke; if (d < DNAH || d > DFERN) { return; }
+            var a = WFX[p.typ], U = F / d, k = p.t / p.dauer;
+            c.globalAlpha = (a.alpha || 1) * (k > 0.7 ? (1 - k) / 0.3 : 1);
+            c.fillStyle = p.farbe;
+            c.beginPath(); c.arc(xV(s, d, p.x), yV(d) - p.h * U * (FZG[s.fz].welt === 'luft' ? 0.4 : 1), Math.max(1.5, p.r * U), 0, TAU); c.fill();
+        });
+        c.globalAlpha = 1;
     }
 
     // ---------- events ----------
@@ -404,12 +456,34 @@
         rastplatz: { neu: function (s, P) { obj(s, 'abSchild', P - 12, 2.2, { art: 'rast' }); return obj(s, 'rastplatz', P, 3.4); } },
         hof: { neu: function (s, P) { return obj(s, 'scheune', P, -3.2, { gross: true }); } },
         uebergang: { neu: function (s, P) { return obj(s, 'uebergang', P, 0); } },
+        // railway switch: the track forks; the child picks left (harbour) or right (mountains), else a random default
+        weiche: {
+            neu: function (s, P) { s.an.weicheL = s.an.weicheR = false; return obj(s, 'weiche', P, 0, { phase: 'kommt', wahl: null }); },
+            schritt: function (s, o) {
+                if (o.phase !== 'kommt') { return; }
+                if (o.d < 30 && !o.gesagt) { o.gesagt = true; AF.stimme.sag('Eine Weiche! Willst du nach links oder nach rechts?', { vorrang: true }); zeige(s, 'weicheL', 5); }
+                if (o.d < 2.4 && !o.wahl) { o.wahl = Math.random() < 0.5 ? 'L' : 'R'; s.an.weicheL = o.wahl === 'L'; s.an.weicheR = o.wahl === 'R'; AF.ton.spiel('klong'); }
+                if (o.d < 0.8) {
+                    var links = o.wahl === 'L';
+                    o.phase = 'vorbei';
+                    s.weicheNach = { P: o.P, wahl: o.wahl };
+                    s.kurveZiel = (links ? -1 : 1) * 0.008; s.naechsteKurve = s.strecke + 45;
+                    s.zone = links ? 'hafen' : 'berge'; s.zoneBis = s.strecke + 130;
+                    s.obj = s.obj.filter(function (x) { return !(DEKO[x.typ] && x.typ !== 'mast' && x.P > s.strecke + 9); });
+                    s.naechstDeko = s.strecke + 9;
+                    if (!links) { s.erzwingen = 'tunnel'; }
+                    AF.ton.spiel('klong');
+                    AF.stimme.sag(links ? 'Wir fahren zum Hafen!' : 'Wir fahren in die Berge!', { vorrang: true });
+                    feierKlein(s);
+                }
+            }
+        },
         feuer: {
             neu: function (s, P) { return obj(s, 'feuer', P, 1.7, { art: Math.random() < 0.5 ? 'tonne' : 'heu', staerke: 1, halt: 5.5, rauch: 0 }); },
             schritt: function (s, o, dt) {
                 if (o.staerke <= 0) { return; }
                 o.rauch -= dt;
-                if (o.rauch < 0 && o.d < 40) { o.rauch = 0.25; var U = F / o.d; s.fx.spritz('rauch', xV(s, o.d, o.x), yV(o.d) - U * 0.9 * o.staerke, 1, { vy: -60, streu: 20, r: Math.min(2.5, U / 90) }); }
+                if (o.rauch < 0 && o.d < 40) { o.rauch = 0.25; weltFx(s, 'rauch', o.d, o.x, 0.9 * o.staerke, 1, { r: 1.3 }); }
                 if (o.d < 12 && !o.gesagt) { o.gesagt = true; AF.stimme.sag('Da brennt was! Spritz mit Wasser!', { vorrang: true }); zeige(s, 'wasser', 6); }
                 if (s.fz !== 'feuerwehr' && o.d < 30) { o.staerke = 0; }
             },
@@ -421,7 +495,7 @@
                 if (o.phase === 'warten' && steht(s, o)) { o.phase = 'tanken'; AF.stimme.sag('Ein Hydrant! Wir tanken Wasser.', { vorrang: true }); s.tankTon = AF.ton.schleife('wasser', { laut: 0.6 }); }
                 if (o.phase === 'tanken') {
                     s.tank = Math.min(1, s.tank + dt * 0.4);
-                    if (Math.random() < 0.3) { s.fx.spritz('wasser', xV(s, o.d, o.x), yV(o.d) - 40, 1, { vy: -200, streu: 60 }); }
+                    if (Math.random() < 0.4) { weltFx(s, 'wasser', o.d, o.x, 0.6, 2, { seit: 0.5 }); }
                     if (s.tank >= 1) { o.phase = 'fertig'; stopp(s, 'tankTon'); AF.ton.spiel('erfolg'); AF.stimme.sag('Der Tank ist voll!'); }
                 }
             },
@@ -530,7 +604,7 @@
                 if (o.phase === 'anfahrt' && o.d < 24 && !o.gesagt) { o.gesagt = true; AF.stimme.sag('Da ist ein Auto kaputt! Wir helfen!', { vorrang: true }); }
                 if (o.phase !== 'fertig') {
                     o.dampf -= dt;
-                    if (o.dampf < 0 && o.d < 30) { o.dampf = 0.3; var U = F / o.d; s.fx.spritz('dampf', xV(s, o.d, o.x) + U * 0.2, yV(o.d) - U * 0.35, 1, { vy: -70, streu: 20, r: Math.min(2, U / 100) }); }
+                    if (o.dampf < 0 && o.d < 30) { o.dampf = 0.3; weltFx(s, 'dampf', o.d, o.x + 0.15, 0.35, 1); }
                 }
                 if (o.phase === 'anfahrt' && steht(s, o)) { aktion(s, o, 'Lass den Haken runter! Hebel nach unten!', 'hebel'); }
                 if (o.phase === 'aktion') { erinnern(s, o, dt, 'Hebel nach unten!', 'hebel'); }
@@ -822,6 +896,7 @@
             o = s.obj[i];
             o.d = o.P - s.strecke;
             if (o.d < 0.55) {
+                if (o.typ === 'weiche' && o.phase === 'kommt') { EV.weiche.schritt(s, o, 0); }
                 if (o === s.ereignis) { s.ereignis = null; s.naechstesEreignis = s.strecke + AF.zz(28, 50); }
                 if (s.arbeit && (o === s.arbeit.haufen || o === s.arbeit.kipper)) { s.arbeit = null; }
                 s.obj.splice(i, 1);
@@ -860,6 +935,7 @@
             zeige(s, 'gas');
         }
         if (s.gast && t > s.gast.bis) { s.gast = null; }
+        weltFxSchritt(s, dt);
         s.fx.schritt(dt);
     }
 
@@ -1244,6 +1320,7 @@
             if (drin && o.typ !== 'tunnellampe' && o.typ !== 'auto' && o.P != null && o.P < s.tunnel.a) { return; }
             maleObjekt(s, c, o);
         });
+        weltFxMale(s, c);
         wetterLuft(s, c, drin);
         var dunkel = drin ? 0.35 : nachtWert(s) * 0.5;
         if (dunkel > 0) { c.fillStyle = 'rgba(8,12,35,' + dunkel + ')'; c.fillRect(-60, -60, W + 120, 1100); }
@@ -1320,19 +1397,28 @@
             var drin = s.tunnelDrin, schnee = s.wetter === 'schnee', dEnde = drin ? Math.min(DFERN, s.tunnel.b - s.strecke) : DFERN;
             if (drin) { c.fillStyle = '#23233a'; c.fillRect(-60, -60, s.w + 120, 1100); }
             else { landschaftHinten(s, c); bodenStreifen(s, c, schnee ? '#eef3f8' : '#6cc551', schnee ? '#dfe7ef' : '#5fb646', 5); wasserUnterBruecke(s, c); }
-            var pts = strassenPunkte(s, dEnde, 40);
-            if (drin) { band(s, c, pts, -1.3, 1.3, '#3a3d55'); }
-            band(s, c, pts, -0.78, 0.78, schnee ? '#c8c4c0' : '#9c8f80');
-            // sleepers move towards us: that is the speed
-            var k;
-            for (k = Math.floor((s.strecke + DNAH) / 0.55); k * 0.55 < s.strecke + Math.min(dEnde, 40); k++) {
-                var a = k * 0.55 - s.strecke, b = a + 0.2;
-                if (a < DNAH) { continue; }
-                c.beginPath(); c.moveTo(xV(s, a, -0.62), yV(a)); c.lineTo(xV(s, b, -0.62), yV(b)); c.lineTo(xV(s, b, 0.62), yV(b)); c.lineTo(xV(s, a, 0.62), yV(a));
-                c.closePath(); c.fillStyle = '#6d4c41'; c.fill();
+            if (s.zone === 'hafen' && !drin) {     // harbour water on the left
+                var wp = strassenPunkte(s, DFERN, 30);
+                band(s, c, wp, -40, -1.9, '#3fa7d6');
+                striche(s, c, -2.6, 0.8, 2.2, 0.25, DFERN, 'rgba(255,255,255,.35)'); striche(s, c, -4.2, 0.8, 2.8, 0.3, DFERN, 'rgba(255,255,255,.3)');
             }
-            band(s, c, pts, -0.4, -0.34, '#e9ecef'); band(s, c, pts, 0.34, 0.4, '#e9ecef');
-            band(s, c, pts, -0.34, -0.32, '#6c757d'); band(s, c, pts, 0.32, 0.34, '#6c757d');
+            if (drin) { band(s, c, strassenPunkte(s, dEnde, 40), -1.3, 1.3, '#3a3d55'); }
+            // a switch ahead: our track ends there and two branches fan out; the chosen one is drawn on top
+            var weiche = null;
+            s.obj.forEach(function (o) { if (o.typ === 'weiche' && o.phase === 'kommt' && o.d > DNAH && o.d < dEnde) { weiche = o; } });
+            if (weiche) {
+                var gew = weiche.wahl === 'L' ? -1 : (weiche.wahl === 'R' ? 1 : 0);
+                [-1, 1].sort(function (a, b) { return (a === gew) - (b === gew); }).forEach(function (sg) {
+                    gleis(s, c, weiche.d, dEnde, function (P) { return sg * Math.min(8, 0.035 * (P - weiche.P) * (P - weiche.P)); }, schnee, gew !== 0 && sg !== gew);
+                });
+            }
+            // after the switch the other branch curves away beside us
+            var wn = s.weicheNach;
+            if (wn && s.strecke < wn.P + 50) {
+                var sgA = wn.wahl === 'L' ? 1 : -1;
+                gleis(s, c, Math.max(DNAH, wn.P - s.strecke), Math.min(dEnde, wn.P + 50 - s.strecke), function (P) { return sgA * Math.min(12, 0.04 * (P - wn.P) * (P - wn.P)); }, schnee, true);
+            }
+            gleis(s, c, DNAH, weiche ? weiche.d : dEnde, null, schnee, false);
             if (drin && s.tunnel) { maleTunnelAusgang(s, c, 0.9); }
             objekteUndLicht(s, c, drin);
         },
@@ -1370,12 +1456,13 @@
             }
             // a river and a road winding through
             var pts = strassenPunkte(s, DFERN, 40);
-            [['#4cc9f0', 0.45, 0.05], ['#8d939c', 0.18, 0.031]].forEach(function (f, j) {
+            [['#4cc9f0', 0.45, 0.05], ['#8d939c', 0.3, 0.031]].forEach(function (f, j) {
                 c.beginPath();
                 pts.forEach(function (q, i) { var P = s.strecke + q.d, x = (j ? -4 : 3) + Math.sin(P * f[2]) * 4; c[i ? 'lineTo' : 'moveTo'](xV(s, q.d, x - f[1]), q.y); });
                 for (var i2 = pts.length - 1; i2 >= 0; i2--) { var q2 = pts[i2], P2 = s.strecke + q2.d, x2 = (j ? -4 : 3) + Math.sin(P2 * f[2]) * 4; c.lineTo(xV(s, q2.d, x2 + f[1]), q2.y); }
                 c.closePath(); c.fillStyle = nacht ? M.ton(f[0], -0.5) : f[0]; c.fill();
             });
+            luftVerkehr(s, c);
             objekteUndLicht(s, c, false);
             // clouds drifting past, birds
             (s.luftWolken || []).forEach(function (w) { M.wolke(c, w.x, w.y, w.s, 0.75); });
@@ -1387,6 +1474,54 @@
             c.restore();
         }
     };
+    // one piece of track from depth d0 to d1; off(P) shifts it sideways (switch branches); blass = the branch not taken
+    function gleis(s, c, d0, d1, off, schnee, blass) {
+        if (d1 <= d0) { return; }
+        var n = 34, pts = [], i, d;
+        for (i = 0; i <= n; i++) { d = d0 * Math.pow(d1 / d0, i / n); pts.push({ d: d, y: yV(d), o: off ? off(s.strecke + d) : 0 }); }
+        function bandO(x0, x1, farbe) {
+            c.beginPath();
+            pts.forEach(function (q, j) { var x = xV(s, q.d, x0 + q.o); if (j === 0) { c.moveTo(x, q.y); } else { c.lineTo(x, q.y); } });
+            for (var j2 = pts.length - 1; j2 >= 0; j2--) { c.lineTo(xV(s, pts[j2].d, x1 + pts[j2].o), pts[j2].y); }
+            c.closePath(); c.fillStyle = farbe; c.fill();
+        }
+        if (blass) { c.save(); c.globalAlpha = 0.75; }
+        bandO(-0.78, 0.78, schnee ? '#c8c4c0' : '#9c8f80');
+        // sleepers move towards us: that is the speed
+        var k;
+        for (k = Math.floor((s.strecke + d0) / 0.55); k * 0.55 < s.strecke + Math.min(d1, 40); k++) {
+            var a = k * 0.55 - s.strecke, b = a + 0.2;
+            if (a < d0) { continue; }
+            var oa = off ? off(s.strecke + a) : 0, ob = off ? off(s.strecke + b) : 0;
+            c.beginPath(); c.moveTo(xV(s, a, -0.62 + oa), yV(a)); c.lineTo(xV(s, b, -0.62 + ob), yV(b)); c.lineTo(xV(s, b, 0.62 + ob), yV(b)); c.lineTo(xV(s, a, 0.62 + oa), yV(a));
+            c.closePath(); c.fillStyle = '#6d4c41'; c.fill();
+        }
+        bandO(-0.4, -0.34, '#e9ecef'); bandO(0.34, 0.4, '#e9ecef');
+        bandO(-0.34, -0.32, '#6c757d'); bandO(0.32, 0.34, '#6c757d');
+        if (blass) { c.restore(); }
+    }
+    // aerial view: little cars on the winding road and a boat on the river, seen from above
+    function strasseLuft(P) { return -4 + Math.sin(P * 0.031) * 4; }
+    function flussLuft(P) { return 3 + Math.sin(P * 0.05) * 4; }
+    function luftVerkehr(s, c) {
+        (s.luftAutos || []).forEach(function (a) {
+            var d = a.P - s.strecke; if (d < DNAH || d > DFERN) { return; }
+            var x = a.boot ? flussLuft(a.P) : strasseLuft(a.P) + a.spur, U = F / d, k = H0 / (d * F);
+            var neig = (a.boot ? 0.2 * Math.cos(a.P * 0.05) : 0.124 * Math.cos(a.P * 0.031));
+            c.save(); c.translate(xV(s, d, x), yV(d)); c.scale(U / 100, U / 100 * k); c.rotate(Math.atan2(-100, neig * 100) + Math.PI / 2); c.scale(a.boot ? 0.9 : 0.55, a.boot ? 0.9 : 0.55);
+            if (a.boot) {
+                c.beginPath(); c.moveTo(0, -60); c.quadraticCurveTo(28, -20, 22, 40); c.lineTo(-22, 40); c.quadraticCurveTo(-28, -20, 0, -60); c.closePath(); M.fuell(c, '#ffffff', 4);
+                M.box(c, -12, -10, 24, 30, 4, '#e63946', 3);
+                c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 4; c.beginPath(); c.moveTo(-26, 50); c.lineTo(-40, 90); c.moveTo(26, 50); c.lineTo(40, 90); c.stroke();
+            } else {
+                c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(-12, -26, 34, 64);
+                M.box(c, -18, -34, 36, 68, 10, a.farbe, 4);
+                M.box(c, -13, -22, 26, 14, 4, '#bde0fe', 0); M.box(c, -13, 12, 26, 10, 4, '#bde0fe', 0);
+                if (nachtWert(s)) { M.kreis(c, -10, a.dir > 0 ? -36 : 36, 5, '#fff3b0', 0); M.kreis(c, 10, a.dir > 0 ? -36 : 36, 5, '#fff3b0', 0); }
+            }
+            c.restore();
+        });
+    }
     function turmkran(c, x, y, sk, t) {
         c.save(); c.translate(x, y); c.scale(sk, sk);
         c.strokeStyle = '#e9a400'; c.lineWidth = 5;
@@ -1422,11 +1557,76 @@
     function maleObjekt(s, c, o) {
         var U = F / o.d, x = xV(s, o.d, o.quer != null ? o.quer : o.x), y = yV(o.d);
         if (x < -U * 5 || x > s.w + U * 5) { return; }
-        var lk = FZG[s.fz].welt === 'luft' ? (o.typ === 'landeplatz' || o.typ === 'wanderer' ? 0.85 : 0.42) : 1;
-        c.save(); c.translate(x, y); c.scale(U / 100 * lk, U / 100 * lk);
+        if (FZG[s.fz].welt === 'luft') {
+            // seen from above: local x = lateral, local y = depth (negative = further away), squashed by the ground perspective
+            var k = H0 / (o.d * F);
+            c.save(); c.translate(x, y); c.scale(U / 100, U / 100 * k);
+            try { (OBEN[o.typ] || OBEN.leer)(c, o, s); } catch (e1) { AF.fehl(e1, 'cockpit.oben.' + o.typ); }
+            c.restore();
+            return;
+        }
+        // roadside things fade out just before they pass, so nothing balloons over the screen
+        var alpha = 1;
+        if (DEKO[o.typ] && U > 480) { alpha = AF.klemm((900 - U) / 420, 0, 1); if (alpha <= 0) { return; } }
+        c.save(); c.translate(x, y); c.scale(U / 100, U / 100);
+        if (alpha < 1) { c.globalAlpha = alpha; }
         try { (ZEICHNE[o.typ] || ZEICHNE.leer)(c, o, s, U); } catch (e) { AF.fehl(e, 'cockpit.' + o.typ); }
         c.restore();
     }
+    var DEKO = { pfosten: 1, schild: 1, laterne: 1, mast: 1, gelaender: 1, weidezaun: 1, baum: 1, tanne: 1, busch: 1, haus: 1, abSchild: 1, laermschutz: 1,
+        windrad: 1, kuhDeko: 1, heuDeko: 1, huhnDeko: 1, scheune: 1, blumen: 1, kegel: 1, steine: 1, container: 1, bauschild: 1, zaun: 1, haufenDeko: 1, boot: 1,
+        schiff: 1, containerStapel: 1, hafenkran: 1, berg: 1 };
+    // aerial view: everything drawn from above (100 = one half road width, y negative = further away)
+    function schattenOben(c, w, h) { c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(16, 16, w, h, 0, 0, TAU); c.fill(); }
+    var OBEN = {
+        leer: function () { },
+        haus: function (c, o) {
+            c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(-80, -50, 180, 120);
+            var dach = o.dach || '#c0392b';
+            M.box(c, -92, -62, 184, 124, 6, M.ton(dach, -0.12), 5);
+            c.fillStyle = M.ton(dach, 0.15); c.fillRect(-89, 0, 178, 59);
+            c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = 3;
+            for (var x = -70; x < 92; x += 24) { c.beginPath(); c.moveTo(x, -58); c.lineTo(x, 58); c.stroke(); }
+            M.linie(c, -90, 0, 90, 0, M.ton(dach, -0.45), 7);
+            M.box(c, 40, -46, 22, 22, 3, '#8d5524', 3);
+        },
+        baum: function (c, o) {
+            schattenOben(c, 64, 64);
+            M.kreis(c, 0, 0, 66, o.art === 2 ? '#43aa5b' : '#4caf50', 5);
+            M.kreis(c, -16, -18, 30, 'rgba(255,255,255,.18)', 0);
+            if (o.art === 2) { [[-30, 10], [20, -26], [24, 24], [-6, -40]].forEach(function (q) { M.kreis(c, q[0], q[1], 9, '#e63946', 0); }); }
+        },
+        tanne: function (c) {
+            schattenOben(c, 52, 52);
+            M.stern(c, 0, 0, 60, '#2d8a4e', 5, 8, 0.65, 0);
+            M.kreis(c, 0, 0, 22, '#38a35c', 0);
+        },
+        kuhDeko: function (c, o) {
+            schattenOben(c, 46, 30);
+            M.ellipse(c, 0, 0, 50, 30, o.farbe || '#ffffff', 4);
+            M.ellipse(c, -14, -6, 14, 10, '#2b2d42', 0); M.ellipse(c, 18, 8, 10, 8, '#2b2d42', 0);
+            M.kreis(c, 58, 0, 18, o.farbe || '#ffffff', 4); M.ellipse(c, 74, 0, 8, 10, '#f4acb7', 0);
+        },
+        landeplatz: function (c, o, s) {
+            // hospital seen from above: flat roof with the helipad and its H
+            c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(-170, -150, 380, 330);
+            M.box(c, -190, -170, 380, 340, 10, '#ced4da', 6);
+            M.box(c, -175, -155, 350, 310, 6, '#adb5bd', 0);
+            [[-150, -130], [120, -130], [-150, 110], [120, 110]].forEach(function (q) { M.box(c, q[0], q[1], 30, 24, 3, '#868e96', 3); });
+            M.kreis(c, 0, 0, 120, '#495057', 5);
+            c.beginPath(); c.arc(0, 0, 100, 0, TAU); c.lineWidth = 10; c.strokeStyle = nachtWert(s) && Math.sin(s.t * 6) > 0 ? '#ffd23f' : '#ffffff'; c.stroke();
+            c.fillStyle = '#ffffff'; c.fillRect(-50, -60, 22, 120); c.fillRect(28, -60, 22, 120); c.fillRect(-50, -11, 100, 22);
+            if (o.phase === 'gelandet' || o.phase === 'fertig') { M.kreis(c, 150, 150, 16, M.F.haut, 3); M.box(c, 136, 166, 28, 30, 8, '#e63946', 3); }
+        },
+        wanderer: function (c, o, s) {
+            if (nachtWert(s)) { c.fillStyle = 'rgba(255,250,200,.35)'; c.beginPath(); c.moveTo(0, 0); c.lineTo(160, -80); c.lineTo(160, 80); c.closePath(); c.fill(); }
+            schattenOben(c, 26, 26);
+            M.ellipse(c, 0, 10, 22, 30, '#2a9d8f', 4);
+            M.kreis(c, 0, -12, 16, '#8d5524', 4);
+            var w = Math.sin(s.t * 9) * 0.6;
+            c.save(); c.translate(18, 0); c.rotate(-1.2 + w); M.box(c, -5, -40, 10, 40, 5, '#2a9d8f', 3); c.restore();
+        }
+    };
     // a line across the road at the object's depth (stop lines, rails, zebra) in unit space of the object
     function quer(c, s, o, x0, x1, dd, dicke, farbe) {
         var U = F / o.d, d2 = o.d + dd;
@@ -1829,6 +2029,44 @@
             c.strokeStyle = 'rgba(80,80,90,.6)'; c.lineWidth = 2;
             for (var y = -100; y < 0; y += 16) { c.beginPath(); c.moveTo(-130, y); c.lineTo(130, y); c.stroke(); }
             c.fillStyle = '#e63946'; c.fillRect(-130, -110, 260, 8);
+        },
+        weiche: function (c, o, s) {
+            // switch stand beside the track: lever and a lamp box with an arrow for the chosen branch
+            c.save(); c.translate(110, 0);
+            M.box(c, -6, -150, 12, 150, 3, '#495057', 3);
+            M.box(c, -44, -230, 88, 80, 12, '#2b2d42', 5);
+            if (o.wahl) {
+                c.save(); c.translate(0, -190); c.scale(o.wahl === 'L' ? -1 : 1, 1);
+                M.poly(c, [-26, -10, 6, -10, 6, -24, 30, 0, 6, 24, 6, 10, -26, 10], '#ffd23f', 0);
+                c.restore();
+            } else { M.kreis(c, 0, -190, 14, Math.sin(s.t * 6) > 0 ? '#ffd23f' : '#6c757d', 0); }
+            M.box(c, -60, -14, 70, 14, 3, '#adb5bd', 3);
+            M.linie(c, -20, -10, -20 + (o.wahl === 'L' ? -30 : 30), -70, '#e63946', 8);
+            c.restore();
+        },
+        schiff: function (c, o) {
+            M.poly(c, [-260, -110, 260, -110, 220, 0, -230, 0], o.farbe || '#1d4ed8', 6);
+            c.fillStyle = '#e63946'; c.fillRect(-240, -22, 470, 14);
+            var farben = ['#f77f00', '#2a9d8f', '#ffd23f', '#e63946', '#9b5de5'];
+            for (var i = 0; i < 5; i++) { M.box(c, -200 + i * 66, -170, 60, 58, 3, farben[i], 4); }
+            M.box(c, 150, -230, 80, 120, 6, '#ffffff', 5);
+            M.box(c, 162, -214, 56, 22, 4, '#bde0fe', 3);
+            M.box(c, 186, -290, 30, 62, 4, '#e63946', 4); c.fillStyle = '#ffffff'; c.fillRect(186, -270, 30, 12);
+        },
+        containerStapel: function (c) {
+            var farben = ['#f77f00', '#2a9d8f', '#4361ee', '#e63946', '#ffd23f', '#9b5de5'];
+            for (var i = 0; i < 6; i++) { var x = -150 + (i % 3) * 100, y = -60 - Math.floor(i / 3) * 62; M.box(c, x, y, 96, 58, 3, farben[i], 4); for (var j = 1; j < 5; j++) { M.linie(c, x + j * 19, y + 6, x + j * 19, y + 52, 'rgba(0,0,0,.2)', 3); } }
+        },
+        hafenkran: function (c) {
+            M.box(c, -120, -360, 22, 360, 4, '#1d4ed8', 4); M.box(c, 98, -360, 22, 360, 4, '#1d4ed8', 4);
+            M.box(c, -150, -400, 420, 44, 6, '#1d4ed8', 5);
+            M.box(c, 140, -444, 60, 44, 6, '#ffd23f', 4);
+            M.linie(c, 230, -356, 230, -230, '#212529', 4); M.box(c, 200, -230, 60, 40, 3, '#f77f00', 4);
+        },
+        berg: function (c, o) {
+            M.poly(c, [-520, 0, -60, -720, 0, -760, 520, 0], '#8d99ae', 7);
+            M.poly(c, [-240, 0, -60, -280, 80, -200, 300, 0], '#7a8699', 0);
+            if (o.schnee) { M.poly(c, [-150, -485, -60, -720, 0, -760, 140, -520, 60, -560, -10, -500, -80, -540], '#ffffff', 5); }
         },
         auto: function (c, o, s) { maleHeck(c, o.a, s); }
     };
@@ -2621,13 +2859,13 @@
         if (feuer) { zx = xV(s, feuer.d, feuer.x); zy = yV(feuer.d) - F / feuer.d * 0.35; }
         else { zx = s.w / 2 + s.lenk * 60; zy = HOR + 50; }
         s.strahl = { x: AF.hin(s.strahl ? s.strahl.x : zx, zx, dt, 6), y: AF.hin(s.strahl ? s.strahl.y : zy, zy, dt, 6) };
-        if (Math.random() < 0.6) { s.fx.spritz('wasser', s.strahl.x, s.strahl.y, 2, { vy: -150, streu: 140 }); }
+        if (Math.random() < 0.6) { if (feuer) { weltFx(s, 'wasser', feuer.d, feuer.x, 0.45, 2, { seit: 0.6 }); } else { s.fx.spritz('wasser', s.strahl.x, s.strahl.y, 2, { vy: -150, streu: 140 }); } }
         if (feuer && Math.abs(s.strahl.x - zx) < 60) {
             feuer.staerke -= dt * 0.42;
-            if (Math.random() < 0.3) { s.fx.spritz('dampf', zx, zy, 1, { vy: -80, streu: 40 }); }
+            if (Math.random() < 0.3) { weltFx(s, 'dampf', feuer.d, feuer.x, 0.4, 1); }
             if (feuer.staerke <= 0) {
                 feuer.staerke = 0; AF.ton.spiel('zisch');
-                s.fx.spritz('dampf', zx, zy, 12, { vy: -120, streu: 90 });
+                weltFx(s, 'dampf', feuer.d, feuer.x, 0.4, 12, { seit: 0.4, streu: 0.3 });
                 AF.feier({ gross: true, x: s.w / 2, y: HOR + 20, lob: false });
                 AF.stimme.sag('Feuer aus! Super gemacht!', { vorrang: true });
                 s.hinweis = null;
@@ -3036,6 +3274,36 @@
         M.linie(c, kante, y + h * 0.3, kante, y + h * 0.72, '#adb5bd', 3);
         if (s.anhRueck > 0 && !links) { var k = s.anhRueck; M.box(c, kante - 30 - k * 20, y + h * 0.3 - k * 30, 30 + k * 50, h * 0.5 + k * 40, 4, '#6c757d', 3); }
     }
+    // rear camera at the loading dock: the trailer backs up between guide lines, then the forklift unloads
+    function maleRampenMonitor(s, c, o) {
+        var W = s.w, mw = Math.min(560, W * 0.4), mh = 300, mx = W / 2, my = 330, t = s.t;
+        var k = o.phase === 'laden' ? 1 : AF.klemm(s.anhRueck || 0, 0, 1);
+        bildschirm(c, mx, my, mw, mh, function (c2, x, y, w, h) {
+            // asphalt with the dock wall ahead (it comes closer while reversing)
+            c2.fillStyle = '#6c757d'; c2.fillRect(x, y, w, h);
+            var wandY = y + 20 + k * 70, wandH = 70 + k * 70, tw = w * (0.38 + k * 0.3);
+            M.box(c2, x - 10, y - 10, w + 20, wandY - y + 10, 0, '#adb5bd', 0);
+            M.box(c2, mx - tw / 2, wandY - wandH * 0.2, tw, wandH * 0.75, 4, '#343a40', 4);
+            M.box(c2, mx - tw / 2 - 22, wandY + wandH * 0.3, 18, 34, 4, '#212529', 0); M.box(c2, mx + tw / 2 + 4, wandY + wandH * 0.3, 18, 34, 4, '#212529', 0);
+            // guide lines green - yellow - red towards the dock
+            [-1, 1].forEach(function (sd) {
+                var x0 = mx + sd * w * 0.36, x1 = mx + sd * tw * 0.42;
+                [['#52b788', 0, 0.34], ['#ffd23f', 0.34, 0.67], ['#e63946', 0.67, 1]].forEach(function (f) {
+                    var ya = y + h - (h - (wandY + wandH * 0.55 - y)) * f[1], yb = y + h - (h - (wandY + wandH * 0.55 - y)) * f[2];
+                    M.linie(c2, AF.misch(x0, x1, f[1]), ya, AF.misch(x0, x1, f[2]), yb, f[0], 8);
+                });
+            });
+            // our trailer's rear corners at the bottom
+            M.box(c2, x + 14, y + h - 40, 60, 60, 6, '#f1f3f5', 4); M.box(c2, x + w - 74, y + h - 40, 60, 60, 6, '#f1f3f5', 4);
+            M.kreis(c2, x + 44, y + h - 18, 9, Math.sin(t * 6) > 0 ? '#ff3b30' : '#7a1d1d', 0); M.kreis(c2, x + w - 44, y + h - 18, 9, Math.sin(t * 6) > 0 ? '#ff3b30' : '#7a1d1d', 0);
+            if (o.phase === 'laden') {
+                var q = (o.zeit % 1.1) / 1.1, hin = q < 0.5, fy = AF.misch(y + h - 40, wandY + wandH * 0.4, hin ? q * 2 : 2 - q * 2);
+                gabelstapler(c2, mx - 20, fy, 0.55, hin, 1);
+                for (var i = 0; i < o.kisten; i++) { M.box(c2, mx - tw / 2 + 12 + i * 34, wandY + wandH * 0.2, 30, 26, 3, '#c68642', 3); }
+            } else if (Math.sin(t * 8) > 0) { M.kreis(c2, x + 30, y + 26, 10, '#ff3b30', 0); }
+        });
+        icon(c, 'kamera', mx - mw / 2 + 30, my - mh / 2 + 26, 16, s);
+    }
     FZG.lkw = {
         name: 'Lastwagen', satz: 'Du fährst jetzt den großen Lastwagen!', welt: 'autobahn', kamera: { hor: 222, h0: 460, fuss: 600 },
         vmax: 20, motor: 'lkw', sirene: null, hupe: 'lkw', licht: '#ffb703', antrieb: 'pedal', boden: '#8d939c',
@@ -3093,6 +3361,8 @@
             M.linie(c, ax, ay, ex, ey, '#f8f9fa', 4);
             M.box(c, ex - 16, ey, 32, 46, 12, '#e63946', 4); M.box(c, ex - 10, ey + 34, 20, 8, 3, '#ffd23f', 0);
             hp.y = ey + 22; hp.x = ex;
+            var rampe = s.obj.filter(function (o) { return o.typ === 'rampe' && (o.phase === 'rueck' || o.phase === 'laden'); })[0];
+            if (rampe) { maleRampenMonitor(s, c, rampe); }
         },
         statisch: function (s, c, W) {
             var L = s.L;
@@ -3350,6 +3620,10 @@
                 return w.s < 3.5 && w.x > -400 && w.x < W + 400;
             });
             if (!s.voegel && Math.random() < dt * 0.08) { var r = Math.random() < 0.5 ? 1 : -1; s.voegel = [0, 1, 2].map(function (i) { return { x: (r > 0 ? -100 : W + 100) - r * i * 50, y: AF.zz(140, 320), r: r }; }); AF.ton.spiel('piep'); }
+            // cars on the road and a boat on the river below
+            if (!s.luftAutos) { s.luftAutos = []; }
+            while (s.luftAutos.length < 6) { var boot = !s.luftAutos.some(function (q) { return q.boot; }); s.luftAutos.push({ P: s.strecke + AF.zz(4, DFERN), dir: Math.random() < 0.5 ? 1 : -1, v: boot ? 1.5 : AF.zz(3, 6), spur: boot ? 0 : AF.wahl([-0.14, 0.14]), farbe: AF.wahl(AF.fz.AUTOFARBEN), boot: boot }); }
+            s.luftAutos = s.luftAutos.filter(function (q) { q.P += q.dir * q.v * dt; return q.P - s.strecke > 1 && q.P - s.strecke < DFERN + 4; });
             if (s.voegel) { s.voegel.forEach(function (v) { v.x += v.r * 180 * dt; }); if (s.voegel.every(function (v) { return v.x < -300 || v.x > W + 300; })) { s.voegel = null; } }
         }
     };
@@ -3700,7 +3974,7 @@
     FZG.lok = {
         name: 'Lok', satz: 'Du fährst jetzt die Lokomotive!', welt: 'schiene', kamera: { hor: 250, h0: 400, fuss: 600 },
         vmax: 20, motor: 'lkw', sirene: null, hupe: 'lkw', licht: '#ffb703', antrieb: 'regler', boden: '#6cc551',
-        pool: ['signal', 'signal', 'bahnhof', 'bahnhof', 'tunnel', 'bruecke', 'uebergang'],
+        pool: ['signal', 'signal', 'bahnhof', 'bahnhof', 'weiche', 'weiche', 'weiche', 'tunnel', 'bruecke', 'uebergang'],
         wisch: [[0.27, 280], [0.66, 280]],
         aussen: { fn: lokAussen, fenster: { x: 238, y: -210 } },
         mass: { l: -310, r: 320, o: -280 },
@@ -3717,7 +3991,9 @@
             kn(s, 'funk', cols[1], 885, 50, 'funk', '#577590');
             kn(s, 'radio', cols[2], 885, 50, 'note', '#9b5de5');
             L.tacho = { x: (520 + cols[0]) / 2, y: 700, r: 58 };
-            prop(s, 'fahrplan', (520 + cols[0]) / 2, 880, 70);
+            prop(s, 'fahrplan', 520, 676, 46);
+            kn(s, 'weicheL', L.tacho.x - 78, 885, 52, 'pfeilL', '#ffb703', 'toggle');
+            kn(s, 'weicheR', L.tacho.x + 78, 885, 52, 'pfeilR', '#ffb703', 'toggle');
         },
         betreten: function (s) { s.fahrgaeste = Math.max(6, s.fahrgaeste); },
         rahmen: function (s, c) {
@@ -3761,6 +4037,14 @@
         knopf: function (s, id) {
             if (id === 'pfeife') { AF.ton.spiel('zugpfeife'); hupWirkung(s); return true; }
             if (id === 'glocke') { AF.ton.spiel('bahnglocke'); return true; }
+            if (id === 'weicheL' || id === 'weicheR') {
+                var wahl = id === 'weicheL' ? 'L' : 'R', w = null;
+                s.obj.forEach(function (o) { if (o.typ === 'weiche' && o.phase === 'kommt' && (!w || o.d < w.d)) { w = o; } });
+                s.an.weicheL = wahl === 'L'; s.an.weicheR = wahl === 'R';
+                AF.ton.spiel('klick'); AF.ton.spiel('klong');
+                if (w) { w.wahl = wahl; s.hinweis = null; AF.stimme.sag(wahl === 'L' ? 'Nach links, zum Hafen!' : 'Nach rechts, in die Berge!', { vorrang: true }); }
+                return true;
+            }
             return false;
         },
         prop: function (s, q) { if (q.id === 'fahrplan') { AF.ton.spiel('dingdong'); AF.stimme.sag('Pünktlich wie die Eisenbahn!', { vorrang: true }); return true; } return false; },
@@ -3820,7 +4104,7 @@
         krankenhaus: 'kranken', patient: 'kranken', tunnel: 'kranken', bruecke: 'kranken',
         kipper: 'bagger', rampe: 'lkw', hupe: 'lkw', heuballen: 'traktor', kuehe: 'traktor',
         landen: 'hubschrauber', suche: 'hubschrauber', tonne: 'muell', haltestelle: 'bus',
-        panne: 'abschlepp', werkstatt: 'abschlepp', schalung: 'betonmischer', signal: 'lok', bahnhof: 'lok'
+        panne: 'abschlepp', werkstatt: 'abschlepp', schalung: 'betonmischer', signal: 'lok', bahnhof: 'lok', weiche: 'lok', hafen: 'lok', berge: 'lok', rueckwaerts: 'lkw'
     };
     function demo(s, name) {
         var id = FZG[name] ? name : DEMO_FZ[name];
@@ -3876,6 +4160,9 @@
         case 'schalung': stehen(); var sc = ev('schalung', 2.9); sc.phase = 'aktion'; sc.fuell = 0.5; s.hebelWert.rutsche = 0.9; s.an.trommel = true; break;
         case 'signal': stehen(); s.hebelWert.regler = 0.3; ev('signal', 5.6); break;
         case 'bahnhof': stehen(); var bh = ev('bahnhof', 2.4); bh.phase = 'einsteigen'; s.tuer = 1; s.tuerZiel = 1; break;
+        case 'weiche': s.obj = s.obj.filter(function (x) { return x.typ !== 'weiche'; }); s.autoGas = false; s.v = 0; s.hebelWert.regler = 1; var wc = ev('weiche', 4.5); wc.wahl = 'L'; s.an.weicheL = true; break;
+        case 'hafen': case 'berge': var wz = ev('weiche', 1.5); wz.wahl = name === 'hafen' ? 'L' : 'R'; s.v = 8; s.autoGas = false; s.hebelWert.regler = 0.6; break;
+        case 'rueckwaerts': stehen(); var rw = ev('rampe', 3.5); rw.phase = 'rueck'; rw.zeit = 1.2; s.anhRueck = 0.45; s.rueckTon = AF.ton.schleife('rueckwarn'); break;
         }
     }
     // test hook: the scripted test reads the registry

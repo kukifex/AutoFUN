@@ -1,6 +1,6 @@
 /* AutoFUN - t-waschanlage.js: plays the car wash like a child would and reports.
    Loaded by index.html?spiel=waschanlage&test=1&testname=waschanlage&bericht=1 (tools\Test-Seite.ps1).
-   Three vehicles from dirty to the flag (every tool, rubbing until each step completes), the funny things, a tap fill,
+   Four vehicles (with ?folge=kranken,hubschrauber,... the chosen ones) from dirty to the flag (every tool, rubbing until each step completes), the funny things, a tap fill,
    then a tapping storm. Not part of the offline list. */
 (function () {
     'use strict';
@@ -91,11 +91,11 @@
                             }
                         }
                         return bis(function () { return S().fertig[7]; }, 4000);
-                    }).then(function (ok) { pruef('Fahrzeug ' + nr + ': Antippen mit Farbe füllt das Fahrzeug', ok && S().fz.z.farbe === farbe, S().fz.z.farbe); });
+                    }).then(function (ok) { pruef('Fahrzeug ' + nr + ': Antippen mit Farbe füllt das Fahrzeug', ok && S().fz.lackFarbe === farbe, S().fz.lackFarbe); });
                 }
                 var n = 0;
                 function runde() { if (S().fertig[7] || n > 10) { return Promise.resolve(S().fertig[7]); } n++; rubbeln(); return warte(380).then(runde); }
-                return runde().then(function (ok) { pruef('Fahrzeug ' + nr + ': Sprühen lackiert das Fahrzeug neu', ok && S().fz.z.farbe === farbe, S().fz.z.farbe); });
+                return runde().then(function (ok) { pruef('Fahrzeug ' + nr + ': Sprühen lackiert das Fahrzeug neu', ok && S().fz.lackFarbe === farbe, S().fz.lackFarbe); });
             }).then(function () {
                 knopf(8);
                 var q = S().palette[(nr + 3) % 8]; tipp(q.x, q.y);
@@ -116,7 +116,7 @@
         var s = S(), f = s.fz;
         var px = Math.round(f.gx + (x - f.X) * 0.7), py = Math.round(f.gy + (y - (f.Y + s.lift + s.wipp)) * 0.7);
         if (px < 0 || py < 0 || px >= f.W || py >= f.H) { return false; }
-        return f.alpha[py * f.W + px] > 60;
+        return f.koerperAlpha[py * f.W + px] > 60;
     }
     function sturm() {
         var s = S(), i;
@@ -142,6 +142,7 @@
         .then(function (ok) { pruef('Szene Waschanlage läuft', ok); return einFahrzeug(false); })
         .then(function () { return einFahrzeug(true); })
         .then(function () { return einFahrzeug(false); })
+        .then(function () { return einFahrzeug(true); })
         .then(function () { return bis(function () { return S().fahrt === 'steht'; }, 9000); })
         .then(function () { return sturm(); })
         .then(function () {

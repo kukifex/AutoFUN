@@ -23,14 +23,14 @@
 
     // tap a hotspot through the real pointer path; try a few points of its box until it reacts
     function tippeDing(d) {
-        var st = s(), vor = d.n, b = st.boxVon(d);
-        if (b[0] < -9000) { return Promise.resolve(false); }
+        var st = s(), vor = d.n, b = st.zonenVon(d)[0];
+        if (!b || b[0] < -9000) { return Promise.resolve(false); }
         var punkte = [[0.5, 0.5], [0.5, 0.3], [0.3, 0.5], [0.7, 0.5], [0.5, 0.75], [0.25, 0.25], [0.75, 0.25]];
         var i = 0;
         function versuch() {
             if (d.n > vor) { return Promise.resolve(true); }
             if (i >= punkte.length) { return Promise.resolve(false); }
-            var p = punkte[i++], b2 = st.boxVon(d);
+            var p = punkte[i++], b2 = st.zonenVon(d)[0];
             var wx = b2[0] + b2[2] * p[0], wy = b2[1] + b2[3] * p[1];
             if (d.ebene !== 'himmel') { st.zeige(wx - st.w / 2); tipp(wx - st.kx, wy); }
             else { tipp(wx, wy); }
@@ -41,7 +41,10 @@
 
     bis(function () { return s() && s().id === 'stadt' && s().chunks; }, 10000).then(function (da) {
         pruef('Stadt läuft, Ebenen vorgerendert', da, da ? s().chunks.length + ' Kacheln, ' + s().dinge.length + ' Dinge, ' + s().fz.length + ' Fahrzeuge' : '');
-        pruef('Mindestens 35 Dinge zum Antippen', s().dinge.length >= 35, s().dinge.length);
+        var zahl = s().dinge.filter(function (d) { return d.ebene !== 'deko'; }).length;
+        pruef('Mindestens 35 Dinge zum Antippen', zahl >= 35, zahl);
+        pruef('Keine zwei festen Trefferzonen überlappen', s().ueberlappungen().length === 0, s().ueberlappungen().join(', '));
+        pruef('Jedes Ding hat eine Zone von mindestens 105 x 105', s().zuKlein().length === 0, s().zuKlein().join(', '));
         // long runs first
         var st = s();
         st.ding.tor1.tipp(st, st.ding.tor1);
@@ -70,7 +73,7 @@
         });
     }).then(function () {
         // every hotspot
-        var st = s(), liste = st.dinge.slice(), fehlt = [];
+        var st = s(), liste = st.dinge.filter(function (d) { return d.ebene !== 'deko'; }), fehlt = [];
         st.ding.flugzeug.start = st.t - 2;
         var i = 0;
         function naechstes() {
@@ -99,6 +102,27 @@
         var p = Promise.resolve();
         for (i = 0; i < fz.length; i++) { p = p.then(eins.bind(null, fz[i])); }
         return p.then(function () { pruef('Fahrzeuge hupen beim Antippen', ok >= n - 1, ok + ' von ' + n); });
+    }).then(function () {
+        // the turntable ladder from its garage, looked at from the fire station: out, empty garage tapped (crew waves),
+        // back again within about ten seconds
+        var st = s(), d = st.ding.tor2, g = d.g, t0;
+        st.zeige(600);
+        return bis(function () { return g.daheim && !g.phase; }, 30000).then(function () {
+            st.zeige(600); t0 = Date.now();
+            return tippeDing(d);
+        }).then(function () {
+            return bis(function () { return !g.daheim && st.fz.some(function (v) { return v.g === g && v.phase === 'fahrt'; }); }, 6000);
+        }).then(function (raus) {
+            pruef('Drehleiter fährt aus der Garage', raus);
+            var w0 = g.winkT;
+            return tippeDing(d).then(function () {
+                pruef('Leere Garage antippen: Feuerwehrmann winkt', g.winkT > w0 && !g.daheim);
+                return bis(function () { return g.daheim && !g.phase; }, 16000);
+            });
+        }).then(function (zurueck) {
+            var sek = (Date.now() - t0) / 1000;
+            pruef('Drehleiter ist nach ihrer Runde zurück (höchstens 12 s)', zurueck && sek <= 12, sek.toFixed(1) + ' s');
+        });
     }).then(function () {
         // day and night
         var st = s(), sonne = st.ding.sonne;
@@ -131,7 +155,7 @@
             pruef('Zug hält am Bahnhof und fährt durch die Stadt davon', ok);
             pruef('Kran hat ein Stockwerk gebaut', st.bau.etagen >= 3, st.bau.etagen + ' Stockwerke');
             pruef('Schranke wieder offen', st.schranke < 0.05, st.schranke.toFixed(2));
-            pruef('Verkehr fließt (alle Fahrzeuge in der Stadt)', st.fz.every(function (v) { return v.x > -400 && v.x < 5480 + 400 && isFinite(v.v); }));
+            pruef('Verkehr fließt (alle Fahrzeuge in der Stadt)', st.fz.every(function (v) { return v.x > -400 && v.x < 5760 + 400 && isFinite(v.v); }));
             pruef('Keine Skriptfehler', AF.fehler.length === 0, AF.fehler.slice(0, 5).join(' | '));
         });
     }).catch(function (e) { pruef('Test lief durch', false, e && e.message); }).then(function () {

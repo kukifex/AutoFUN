@@ -16,7 +16,7 @@
     'use strict';
     var AF = window.AF, M = AF.mal, FZ = AF.fz;
     var TAU = Math.PI * 2;
-    var BODEN = 840, TUER_OBEN = 508, DACH = 300;
+    var BODEN = 905, TUER_OBEN = 660, DACH = 360, BAND = 594;
 
     var BUCHTEN = [
         { typ: 'feuerwehr', farbe: '#e63946', zeichen: 'feuer' },
@@ -62,9 +62,203 @@
     function stopp(s, key, aus) { if (s.loops[key]) { s.loops[key].stop(aus); delete s.loops[key]; } }
     function stoppAlle(s) { Object.keys(s.loops).forEach(function (k) { stopp(s, k, 0.2); }); }
     function zeiger1(s) {
-        for (var k in s.zeiger) { if (Object.prototype.hasOwnProperty.call(s.zeiger, k)) { return s.zeiger[k]; } }
+        for (var k in s.zeiger) { if (Object.prototype.hasOwnProperty.call(s.zeiger, k)) { return virt(s, s.zeiger[k]); } }
         return null;
+    }    // ---------- mission scenes are drawn closer: virtual width = screen width / zoom, ground stays at the bottom ----------
+    var ZOOM = { haus: 1.12, huette: 1.2, tonne: 1.2, katze: 1.12, oma: 1.06, drachen: 1.12, ampel: 1.14, enten: 1.15, hund: 1,
+        knie: 1.15, pfote: 1.15, steine: 1.18, aeste: 1.18, auto: 1.22, graben: 1.22 };
+    var LTOP = 0, LSTADT = false;    // read by landschaft() while a mission background is drawn
+    function zoomVon(s) { return (s.phase === 'einsatz' && s.m && s.m.zoom) ? s.m.zoom : 1; }
+    function virt(s, p) {
+        var z = zoomVon(s), o = AF.H * (1 - z);
+        if (z === 1 || !p) { return p; }
+        return { x: p.x / z, y: (p.y - o) / z, id: p.id, dx: (p.dx || 0) / z, dy: (p.dy || 0) / z,
+            x0: p.x0 != null ? p.x0 / z : null, y0: p.y0 != null ? (p.y0 - o) / z : null };
     }
+    function zuBild(s, x, y) { var z = zoomVon(s); return { x: x * z, y: y * z + AF.H * (1 - z) }; }
+    function imZoom(s, fn) {
+        var z = zoomVon(s);
+        if (z === 1 || s._imZoom) { return fn(); }
+        var echt = s.w; s.w = echt / z; s._imZoom = true;
+        try { return fn(); } finally { s.w = echt; s._imZoom = false; }
+    }
+    function zeigerId(s, id) { return s.zeiger[id] ? virt(s, s.zeiger[id]) : null; }
+
+    // ---------- life in the sky of the mission scenes ----------
+    var HIMMEL = {
+        haus: 'stadt flieger voegel ballon', huette: 'voegel ballon flieger', tonne: 'stadt flieger voegel ballon', katze: 'stadt voegel drachen ballon',
+        oma: 'stadt flieger voegel ballon', drachen: 'voegel ballon flieger', ampel: 'stadt flieger voegel ballon', enten: 'voegel drachen ballon',
+        hund: 'nacht', knie: 'stadt drachen voegel ballon', pfote: 'stadt drachen voegel flieger', steine: 'kran flieger voegel',
+        aeste: 'kran voegel ballon', auto: 'stadt flieger voegel ballon', graben: 'voegel ballon flieger drachen', fahrt: 'flieger voegel ballon'
+    };
+    function hat(m, was) { return (' ' + (HIMMEL[m.id] || '') + ' ').indexOf(' ' + was + ' ') >= 0; }
+    function himmelStart(s, m) {
+        var W = s.w, top = AF.H - AF.H / m.zoom, i;
+        var H = m.himmel = { top: top, wolken: [], drachen: [], ballon: null, flieger: null, fliegerIn: 2, schnuppe: { t: -9, x: 0, y: 0 }, bogen: 0 };
+        if (hat(m, 'nacht')) { H.schnuppeIn = 2; return; }
+        for (i = 0; i < 3; i++) { H.wolken.push({ x: W * (0.1 + i * 0.29), y: top + 75 + (i % 2) * 65, s: 0.6 + (i % 2) * 0.22, v: 9 + i * 5, gesicht: i !== 2, wack: -9 }); }
+        if (hat(m, 'voegel')) { H.schwarm = { x: W * 0.3, y: top + 175, v: 70, ph: 0 }; }
+        if (hat(m, 'ballon')) { H.ballon = { x: W * 0.74, y: top + 205, ph: Math.random() * 6, huepf: -9 }; }
+        if (hat(m, 'drachen')) { H.drachen.push({ x: W * 0.56, y: top + 140, ph: 0 }, { x: W * 0.82, y: top + 235, ph: 2 }); }
+        if (hat(m, 'flieger')) { H.flieger = { x: -220, y: top + 62, v: 115, aktiv: false }; }
+        if (hat(m, 'kran')) { H.kran = { klong: -9 }; }
+    }
+    function himmelSchritt(s, m, dt) {
+        var H = m.himmel, W = s.w;
+        if (!H) { return; }
+        H.wolken.forEach(function (w) { w.x += w.v * dt; if (w.x > W + 160) { w.x = -160; } });
+        if (H.schwarm) { var sw = H.schwarm; sw.x += sw.v * dt; sw.ph += dt; sw.v = AF.hin(sw.v, 70, dt, 0.5); if (sw.x > W + 260) { sw.x = -220; sw.y = H.top + 130 + Math.random() * 110; } }
+        if (H.ballon) { H.ballon.ph += dt; }
+        H.drachen.forEach(function (d) { d.ph += dt; });
+        if (H.flieger) {
+            var f = H.flieger;
+            if (!f.aktiv) { H.fliegerIn -= dt; if (H.fliegerIn <= 0) { f.aktiv = true; f.x = -220; f.v = 115; } }
+            else { f.x += f.v * dt; if (f.x > W + 260) { f.aktiv = false; H.fliegerIn = AF.zz(7, 12); } }
+        }
+        if (H.schnuppeIn != null) {
+            H.schnuppeIn -= dt;
+            if (H.schnuppeIn <= 0) { H.schnuppeIn = AF.zz(4, 8); H.schnuppe = { t: 0, x: AF.zz(W * 0.2, W * 0.7), y: AF.zz(60, 220) }; }
+            H.schnuppe.t += dt;
+        }
+        if (m.erledigt) { H.bogen = Math.min(1, H.bogen + dt / 1.5); }
+    }
+    function wolkeGesicht(c, w, t) {
+        var k = Math.max(0, 1 - (t - w.wack) / 0.7), sx = 1 + Math.sin((t - w.wack) * 22) * 0.09 * k;
+        c.save(); c.translate(w.x, w.y); c.scale(sx, 2 - sx);
+        M.wolke(c, 0, 0, w.s, 0.97);
+        if (w.gesicht) {
+            var q = w.s, zu = k > 0.2;
+            if (zu) { c.beginPath(); c.arc(-24 * q, -8 * q, 6 * q, Math.PI * 1.1, Math.PI * 1.9); c.arc(14 * q, -10 * q, 6 * q, Math.PI * 1.1, Math.PI * 1.9); c.lineWidth = 3.5 * q; c.strokeStyle = M.LINIE; c.stroke(); }
+            else { M.kreis(c, -24 * q, -8 * q, 5 * q, M.LINIE, 0); M.kreis(c, 14 * q, -10 * q, 5 * q, M.LINIE, 0); }
+            c.beginPath(); c.arc(-5 * q, 4 * q, 12 * q, 0.15 * Math.PI, 0.85 * Math.PI); c.lineWidth = 4 * q; c.strokeStyle = M.LINIE; c.stroke();
+            M.kreis(c, -40 * q, 6 * q, 7 * q, 'rgba(255,140,140,.45)', 0); M.kreis(c, 30 * q, 4 * q, 7 * q, 'rgba(255,140,140,.45)', 0);
+        }
+        c.restore();
+    }
+    function ballon(c, x, y, sk) {
+        c.save(); c.translate(x, y); c.scale(sk, sk);
+        M.linie(c, -30, 28, -15, 64, M.LINIE, 2.5); M.linie(c, 30, 28, 15, 64, M.LINIE, 2.5);
+        M.kopf(c, 0, 58, 11, 'kind');
+        M.box(c, -18, 62, 36, 26, 5, '#a0673a', 4);
+        c.beginPath(); c.moveTo(-58, -22); c.bezierCurveTo(-60, -95, 60, -95, 58, -22); c.bezierCurveTo(56, 8, 22, 28, 14, 38); c.lineTo(-14, 38); c.bezierCurveTo(-22, 28, -56, 8, -58, -22); c.closePath();
+        c.save(); c.clip();
+        ['#e63946', '#ffd23f', '#4cc9f0', '#ffd23f', '#e63946'].forEach(function (f, i) { c.fillStyle = f; c.fillRect(-60 + i * 24, -100, 24, 150); });
+        c.restore();
+        c.lineWidth = 5; c.strokeStyle = M.LINIE; c.stroke();
+        M.ellipse(c, -22, -48, 10, 18, 'rgba(255,255,255,.35)', 0, -0.4);
+        c.restore();
+    }
+    function flieger(c, x, y, sk, t) {
+        c.save(); c.translate(x, y); c.scale(sk, sk);
+        for (var j = 1; j <= 4; j++) { M.kreis(c, -90 - j * 26, 2 + Math.sin(t * 3 + j) * 2, 7 + j * 2, 'rgba(255,255,255,' + (0.7 - j * 0.15) + ')', 0); }
+        M.poly(c, [-62, -6, -86, -44, -66, -44, -42, -8], '#e63946', 4);
+        M.box(c, -84, -15, 168, 30, 15, '#ffffff', 5);
+        c.fillStyle = '#e63946'; c.fillRect(-72, 4, 144, 5);
+        for (var i = 0; i < 6; i++) { M.kreis(c, -44 + i * 18, -4, 4.5, '#4cc9f0', 0); }
+        M.box(c, 62, -10, 16, 10, 4, '#4cc9f0', 0);
+        M.ellipse(c, 2, 12, 44, 8, '#adb5bd', 4, 0.12);
+        c.restore();
+    }
+    function kran(c, H, W, t) {
+        var x = W * 0.86, y0 = 648, top = H.top + 95, ausl = W * 0.34;
+        var hell = '#f4d58d', dunkel = '#c9a227';
+        c.save(); c.globalAlpha = 0.9;
+        c.strokeStyle = dunkel; c.lineWidth = 6;
+        c.strokeRect(x - 16, top, 32, y0 - top);
+        c.lineWidth = 3; c.beginPath();
+        for (var y = top; y < y0 - 30; y += 34) { c.moveTo(x - 16, y); c.lineTo(x + 16, y + 34); c.moveTo(x + 16, y); c.lineTo(x - 16, y + 34); }
+        c.stroke();
+        M.box(c, x - ausl, top - 12, ausl + 90, 16, 4, hell, 4);
+        c.beginPath(); c.moveTo(x, top - 60); c.lineTo(x - ausl * 0.7, top - 12); c.moveTo(x, top - 60); c.lineTo(x + 80, top - 12); c.lineWidth = 3; c.strokeStyle = dunkel; c.stroke();
+        M.box(c, x - 6, top - 64, 12, 52, 3, hell, 3);
+        M.box(c, x + 50, top + 4, 40, 34, 4, '#adb5bd', 4);
+        M.box(c, x - 34, top + 6, 30, 30, 5, '#bde0fe', 4);
+        var kt = x - 70 - (ausl - 110) * (0.5 + 0.5 * Math.sin(t * 0.25));
+        var seil = 150 + Math.sin(t * 0.4) * 30, sch = Math.sin(t * 1.3) * 0.08;
+        M.box(c, kt - 12, top + 4, 24, 12, 3, '#6c757d', 3);
+        var ex = kt + Math.sin(sch) * seil, ey = top + 16 + Math.cos(sch) * seil;
+        M.linie(c, kt, top + 16, ex, ey, M.LINIE, 2);
+        c.save(); c.translate(ex, ey); c.rotate(sch * 2);
+        M.box(c, -60, 4, 120, 16, 3, '#e76f51', 4);
+        c.restore();
+        c.restore();
+    }
+    function himmelMale(s, m, c) {
+        var H = m.himmel, W = s.w, t = s.zt;
+        if (!H) { return; }
+        if (H.schnuppeIn != null) {
+            var sn = H.schnuppe, k = sn.t / 0.9;
+            if (k >= 0 && k <= 1) {
+                c.save(); c.globalAlpha = 1 - k;
+                M.linie(c, sn.x + k * 260 - 90, sn.y + k * 90 - 30, sn.x + k * 260, sn.y + k * 90, '#fff6c9', 4);
+                M.stern(c, sn.x + k * 260, sn.y + k * 90, 10, '#fff6c9', 0);
+                c.restore();
+            }
+            return;
+        }
+        if (H.bogen > 0) {
+            c.save(); c.beginPath(); c.rect(0, 0, W, 640); c.clip();
+            c.globalAlpha = 0.7 * H.bogen;
+            ['#e63946', '#f77f00', '#ffd23f', '#6cc551', '#4cc9f0', '#3a6ea5', '#9b5de5'].forEach(function (f, i) {
+                c.beginPath(); c.arc(W * 0.55, 760, 560 - i * 18, Math.PI, 2 * Math.PI); c.lineWidth = 18; c.strokeStyle = f; c.stroke();
+            });
+            c.restore();
+        }
+        if (H.kran) { kran(c, H, W, t); }
+        H.wolken.forEach(function (w) { wolkeGesicht(c, w, t); });
+        if (H.ballon) {
+            var b = H.ballon, hp = Math.max(0, 1 - (t - b.huepf) / 0.6) * Math.sin((t - b.huepf) * 14) * 20;
+            ballon(c, b.x + Math.sin(b.ph * 0.3) * 30, b.y + Math.sin(b.ph * 0.8) * 12 - Math.abs(hp), 0.75);
+        }
+        H.drachen.forEach(function (d, i) {
+            var dx = d.x + Math.sin(d.ph * 0.9) * 26, dy = d.y + Math.cos(d.ph * 0.7) * 16;
+            // short string fading out: the child holding it is out of the picture
+            var k2;
+            for (k2 = 0; k2 < 4; k2++) {
+                c.beginPath(); c.moveTo(dx + k2 * 30, dy + 30 + k2 * 55); c.lineTo(dx + (k2 + 1) * 30, dy + 30 + (k2 + 1) * 55);
+                c.lineWidth = 2; c.strokeStyle = 'rgba(43,45,66,' + (0.6 - k2 * 0.15) + ')'; c.stroke();
+            }
+            drachen(c, dx, dy, 0.5, d.ph + i);
+        });
+        if (H.flieger && H.flieger.aktiv) { flieger(c, H.flieger.x, H.flieger.y, 0.75, t); }
+        if (H.schwarm) {
+            var sw = H.schwarm;
+            for (var i = 0; i < 4; i++) { M.vogel(c, sw.x - i * 48, sw.y + (i % 2) * 22 + Math.sin(sw.ph * 2 + i) * 6, 0.9, { fliegt: true, t: t + i * 0.3 }); }
+        }
+    }
+    // the sky answers a tap; the mission still gets the touch afterwards
+    function himmelTipp(s, m, p) {
+        var H = m.himmel, t = s.zt;
+        if (!H || hat(m, 'nacht')) { return; }
+        H.wolken.forEach(function (w) { if (AF.abst(p.x, p.y, w.x, w.y) < 95 * w.s + 20) { w.wack = t; ton('lachen'); s.fx.spritz('tropfen', w.x, w.y + 30, 6, { streu: 50, g: 600 }); } });
+        if (H.ballon && AF.abst(p.x, p.y, H.ballon.x, H.ballon.y - 20) < 90) { H.ballon.huepf = t; ton('boing'); }
+        if (H.flieger && H.flieger.aktiv && Math.abs(p.x - H.flieger.x) < 110 && Math.abs(p.y - H.flieger.y) < 50) { H.flieger.v = 320; ton('whoosh'); }
+        if (H.schwarm && Math.abs(p.x - (H.schwarm.x - 70)) < 140 && Math.abs(p.y - H.schwarm.y) < 70) { H.schwarm.v = 260; ton('piep'); }
+        if (H.kran && Math.abs(p.x - s.w * 0.7) < s.w * 0.25 && p.y < 560 && p.y > H.top + 60) { ton('klong'); }
+    }
+    function maus(c, x, y, sk, t) {
+        c.save(); c.translate(x, y); c.scale(sk, sk);
+        c.beginPath(); c.moveTo(-30, -12); c.quadraticCurveTo(-62, -8 + Math.sin(t * 4) * 8, -72, -32); c.lineWidth = 4; c.strokeStyle = M.LINIE; c.stroke();
+        M.ellipse(c, 0, -18, 34, 20, '#adb5bd', 4);
+        M.kreis(c, 8, -40, 13, '#adb5bd', 4); M.kreis(c, 26, -40, 13, '#adb5bd', 4);
+        M.kreis(c, 8, -40, 7, '#f4acb7', 0); M.kreis(c, 26, -40, 7, '#f4acb7', 0);
+        M.kreis(c, 24, -20, 3.5, M.LINIE, 0); M.kreis(c, 35, -14, 4, '#f28482', 0);
+        c.restore();
+    }
+    // pale far-away town (no church) behind the hills
+    function skyline(c, w, y) {
+        var x = -20, n = 0, yy, xx;
+        while (x < w + 40) {
+            var bw = 70 + ((n * 37) % 5) * 18, bh = 110 + ((n * 53) % 7) * 34;
+            c.fillStyle = n % 2 ? '#b9d6ee' : '#a8c9e6';
+            c.fillRect(x, y - bh, bw, bh + 60);
+            c.fillStyle = 'rgba(255,255,255,.5)';
+            for (yy = y - bh + 14; yy < y - 10; yy += 26) { for (xx = x + 10; xx < x + bw - 14; xx += 20) { c.fillRect(xx, yy, 9, 13); } }
+            if (n % 4 === 1) { c.fillStyle = '#a8c9e6'; c.fillRect(x + bw / 2 - 2, y - bh - 40, 4, 40); }
+            x += bw + 8; n++;
+        }
+    }
+
     function blende(s, fn) { if (!s.blende) { s.blende = { t: 0, fn: fn, gewechselt: false }; } }
     // static picture drawn once into an offscreen canvas (sky, landscape) - rebuilt on resize
     function vorab(s, key, male) {
@@ -86,7 +280,8 @@
     function landschaft(c, w, o) {
         o = o || {};
         M.himmel(c, w, AF.H, o.nacht || 0);
-        if (!o.nacht && o.sonne !== false) { M.sonne(c, w - 140, 105, 48, 0.4); }
+        if (!o.nacht && o.sonne !== false) { M.sonne(c, w - 140, LTOP + 100, 48, 0.4); }
+        if (LSTADT && !o.nacht) { skyline(c, w, (o.horizont || 600) + 20); }
         var h = o.horizont || 600;
         M.huegel(c, 0, w, h, 70, o.nacht ? '#24405e' : '#a9dc8c', 0.6, 2);
         M.huegel(c, 0, w, h + 45, 45, o.nacht ? '#1d3550' : '#86cf6f', 2.2, 3);
@@ -105,13 +300,8 @@
     function bBaum(c, x, y, k) {
         M.box(c, x - 12 * k, y - 60 * k, 24 * k, 140 * k, 6 * k, M.F.holz, 4 * k);
         var kr = [[x - 40 * k, y - 60 * k, 45 * k], [x + 40 * k, y - 65 * k, 45 * k], [x, y - 100 * k, 55 * k]];
-        kreise(c, kr, 0); M.fuell(c, '#4caf50', 4 * k);
-        kreise(c, kr, 3 * k); c.fillStyle = '#4caf50'; c.fill();
-    }
-    // several circles as one path (moveTo before each arc: no connecting lines)
-    function kreise(c, liste, weniger) {
-        c.beginPath();
-        liste.forEach(function (q) { var r = Math.max(1, q[2] - weniger); c.moveTo(q[0] + r, q[1]); c.arc(q[0], q[1], r, 0, TAU); });
+        M.kreise(c, kr, 0); M.fuell(c, '#4caf50', 4 * k);
+        M.kreise(c, kr, 3 * k); c.fillStyle = '#4caf50'; c.fill();
     }
     var BILD = {
         haus: function (c, x, y, k, t) {
@@ -124,7 +314,7 @@
         },
         huette: function (c, x, y, k, t) {
             bHimmel(c, x, y, k); bBoden(c, x, y + 50 * k, '#4ea43a');
-            baum(c, x - 80 * k, y + 55 * k, 0.45 * k, 1); baum(c, x + 85 * k, y + 55 * k, 0.4 * k, 1);
+            M.baum(c, x - 80 * k, y + 55 * k, 0.45 * k, 1); M.baum(c, x + 85 * k, y + 55 * k, 0.4 * k, 1);
             M.box(c, x - 45 * k, y - 10 * k, 90 * k, 62 * k, 3 * k, '#a0673a', 4 * k);
             M.poly(c, [x - 58 * k, y - 8 * k, x, y - 52 * k, x + 58 * k, y - 8 * k], '#6f4518', 4 * k);
             M.feuer(c, x + 10 * k, y - 22 * k, 0.5 * k, t, 1); M.feuer(c, x - 20 * k, y + 50 * k, 0.32 * k, t + 1.4, 1);
@@ -170,8 +360,8 @@
         },
         hund: function (c, x, y, k, t) {
             bHimmel(c, x, y, k, true); bBoden(c, x, y + 40 * k, '#20402c');
-            mond(c, x + 60 * k, y - 60 * k, 22 * k, '#1b2a55');
-            busch(c, x + 40 * k, y + 50 * k, 0.8 * k, '#2d6a3e');
+            M.mond(c, x + 60 * k, y - 60 * k, 22 * k, '#1b2a55');
+            M.busch(c, x + 40 * k, y + 50 * k, 0.8 * k, '#2d6a3e');
             M.hund(c, x - 50 * k, y + 50 * k, 0.6 * k, { t: t });
             M.text(c, '?', x + 40 * k, y - 10 * k, 60 * k, '#ffd23f', 5 * k);
         },
@@ -252,29 +442,6 @@
         c.beginPath(); c.moveTo(0, -60 * sk); c.lineTo(0, 50 * sk); c.moveTo(-42 * sk, -5 * sk); c.lineTo(42 * sk, -5 * sk); c.lineWidth = 3 * sk; c.strokeStyle = M.LINIE; c.stroke();
         c.restore();
     }
-    function baum(c, x, y, s, art) {
-        if (art === 1) { M.baum(c, x, y, s, 1); return; }
-        M.box(c, x - 12 * s, y - 90 * s, 24 * s, 90 * s, 6 * s, M.F.holz, M.LW * Math.min(1, s));
-        var lw = M.LW * Math.min(1, s), farbe = art === 2 ? '#43aa5b' : '#4caf50';
-        var kr = [[x - 45 * s, y - 120 * s, 50 * s], [x + 45 * s, y - 125 * s, 52 * s], [x, y - 175 * s, 62 * s]];
-        kreise(c, kr, 0); M.fuell(c, farbe, lw);
-        kreise(c, kr, 6 * s); c.fillStyle = farbe; c.fill();
-        M.kreis(c, x - 20 * s, y - 195 * s, 20 * s, 'rgba(255,255,255,.18)', 0);
-        if (art === 2) { [[-50, -125], [30, -150], [-10, -185], [55, -110], [-30, -160]].forEach(function (p) { M.kreis(c, x + p[0] * s, y + p[1] * s, 9 * s, '#e63946', lw * 0.6); }); }
-    }
-    function busch(c, x, y, s, farbe) {
-        var kr = [[x - 30 * s, y - 22 * s, 30 * s], [x, y - 38 * s, 36 * s], [x + 32 * s, y - 20 * s, 28 * s]];
-        c.save(); c.beginPath(); c.rect(x - 80 * s, y - 100 * s, 160 * s, 100 * s); c.clip();
-        kreise(c, kr, 0); M.fuell(c, farbe, M.LW * Math.min(1, s));
-        kreise(c, kr, 3 * s); c.fillStyle = farbe; c.fill();
-        c.restore();
-        M.linie(c, x - 58 * s, y, x + 58 * s, y, M.LINIE, M.LW * Math.min(1, s));
-        M.kreis(c, x - 10 * s, y - 52 * s, 9 * s, 'rgba(255,255,255,.15)', 0);
-    }
-    function mond(c, x, y, r, himmel) {
-        M.kreis(c, x, y, r, '#fff6c9', 0);
-        M.kreis(c, x + r * 0.45, y - r * 0.2, r * 0.85, himmel, 0);
-    }
     function eule(c, x, y, sk, t) {
         c.save(); c.translate(x, y); c.scale(sk, sk);
         M.ellipse(c, 0, -40, 32, 40, '#8d6e53', 4);
@@ -345,21 +512,21 @@
             m.flammen = []; m.leute = []; m.russ = [];
             var hx;
             if (m.id === 'haus') {
-                hx = Math.max(w * 0.47, 600); m.haus = { x: hx, w: 440, h: 390 };
+                hx = Math.max(w * 0.43, 470); m.haus = { x: hx, w: 440, h: 390 };
                 [[0.25, 0.32], [0.75, 0.32], [0.25, 0.72], [0.75, 0.72]].forEach(function (f) {
                     m.flammen.push({ x: hx + 440 * f[0], y: 860 - 390 + 390 * f[1] + 40, s: 0.8 });
                 });
                 m.flammen.push({ x: hx + 320, y: 860 - 390 - 30, s: 1.0 });
-                m.leute = [{ art: 'frau', x: hx + 520, blick: -1 }, { art: 'kind', x: hx + 590, blick: -1 }];
+                m.leute = [{ art: 'frau', x: hx + 485, blick: -1 }, { art: 'kind', x: hx + 550, blick: -1 }];
             } else if (m.id === 'huette') {
-                hx = Math.max(w * 0.52, 660); m.huette = { x: hx, w: 300, h: 200 };
+                hx = Math.max(w * 0.45, 500); m.huette = { x: hx, w: 300, h: 200 };
                 m.flammen = [{ x: hx + 80, y: 860 - 210, s: 0.9 }, { x: hx + 215, y: 860 - 240, s: 1.0 }, { x: hx + 150, y: 860 - 70, s: 0.7 }, { x: hx + 360, y: 862, s: 0.75 }];
-                m.leute = [{ art: 'opa', x: hx + 470, blick: -1 }];
+                m.leute = [{ art: 'opa', x: hx + 455, blick: -1 }];
             } else {
-                hx = Math.max(w * 0.46, 600);
+                hx = Math.max(w * 0.43, 480);
                 m.tonnen = [];
                 for (i = 0; i < 4; i++) { m.tonnen.push({ x: hx + i * 125, farbe: ['#2a9d8f', '#3a6ea5', '#ffc300', '#6c757d'][i] }); m.flammen.push({ x: hx + i * 125, y: 860 - 122, s: 0.75 }); }
-                m.leute = [{ art: 'mann', x: hx + 560, blick: -1 }];
+                m.leute = [{ art: 'mann', x: hx + 515, blick: -1 }];
             }
             m.flammen.forEach(function (f) { f.st = 1; f.aus = false; f.ph = Math.random() * 6; f.rauchT = Math.random(); });
             m.ziel = null; m.spritzt = false; m.fertigIn = -1;
@@ -397,7 +564,7 @@
                             fl.aus = true; fl.st = 0;
                             ton('zisch');
                             s.fx.spritz('dampf', fl.x, fl.y - 40 * fl.s, 10, { vy: -120, streu: 90 });
-                            AF.feier({ gross: false, x: fl.x, y: fl.y - 60 });
+                            var bp = zuBild(s, fl.x, fl.y - 60); AF.feier({ gross: false, x: bp.x, y: bp.y });
                             m.russ.push({ x: fl.x, y: fl.y - 20, r: 40 * fl.s });
                             var rest = m.flammen.filter(function (q) { return !q.aus; }).length;
                             if (rest === 2) { sag('Super! Weiter so!'); } else if (rest === 1) { sag('Noch ein Feuer!'); }
@@ -429,10 +596,10 @@
             var w = s.w;
             landschaft(c, w, { horizont: 610 });
             if (m.id === 'huette') {
-                [0.1, 0.3, 0.42, 0.7, 0.86, 0.97].forEach(function (f, i) { baum(c, w * f, 700, 0.75 + (i % 2) * 0.15, 1); });
+                [0.1, 0.3, 0.42, 0.7, 0.86, 0.97].forEach(function (f, i) { M.baum(c, w * f, 700, 0.75 + (i % 2) * 0.15, 1); });
             } else {
                 M.haus(c, w * 0.04, 700, 170, 150, { farbe: '#90be6d', dach: '#577590' });
-                baum(c, w * 0.33, 700, 0.6, 0);
+                M.baum(c, w * 0.33, 700, 0.6, 0);
                 M.haus(c, w - 210, 700, 180, 170, { farbe: '#f4a261', dach: '#9c3d2e' });
             }
             if (m.id !== 'huette') { M.gehweg(c, 0, w, 820, 42); } else { c.fillStyle = '#5fae4a'; c.fillRect(0, 820, w, 42); }
@@ -583,7 +750,7 @@
         hintergrund: function (s, m, c) {
             var w = s.w;
             landschaft(c, w, { horizont: 610 });
-            baum(c, w * 0.06, 700, 0.55, 1);
+            M.baum(c, w * 0.06, 700, 0.55, 1);
             c.fillStyle = '#c9ced6'; c.fillRect(0, 820, w, 42); M.gehweg(c, 0, w, 820, 42);
             M.strasse(c, 0, w, 862, 120, 0);
             c.fillStyle = M.F.gras; c.fillRect(0, 982, w, 20);
@@ -614,8 +781,8 @@
                 var tx = R.x + 80;
                 M.box(c, tx - 26, R.y - 150, 52, 860 - R.y + 150, 12, M.F.holz);
                 var krone = [[tx - 70, R.y - 150, 90], [tx + 80, R.y - 140, 95], [tx, R.y - 250, 110], [tx + 10, R.y - 90, 80]];
-                kreise(c, krone, 0); M.fuell(c, '#4caf50');
-                kreise(c, krone, 6); c.fillStyle = '#4caf50'; c.fill();
+                M.kreise(c, krone, 0); M.fuell(c, '#4caf50');
+                M.kreise(c, krone, 6); c.fillStyle = '#4caf50'; c.fill();
                 M.kreis(c, tx - 40, R.y - 280, 30, 'rgba(255,255,255,.15)', 0);
                 if (m.id === 'drachen') { [[-60, -170], [70, -200], [30, -100]].forEach(function (p) { M.kreis(c, tx + p[0], R.y + p[1], 12, '#e63946', 4); }); }
                 c.save(); c.translate(tx, R.y + 6); c.rotate(0.12);
@@ -723,7 +890,13 @@
             M.gehweg(c, 0, w, 960, 40);
         },
         male: function (s, m, c) {
-            var w = s.w, t = s.zt, f = m.fz;
+            var w = s.w, t = s.zt, f = m.fz, bi;
+            for (bi = 1; bi < 7; bi += 2) {
+                var hx = bi * 230 - 40, hh = 170 + (bi % 3) * 50, by = 650 - hh * 0.42;
+                M.person(c, hx + 100, by, 0.5, ['oma', 'kind', 'opa'][(bi - 1) / 2], { t: t + bi, winken: 1 });
+                M.box(c, hx + 52, by - 26, 96, 26, 4, '#f1f3f5', 4);
+                c.strokeStyle = M.LINIE; c.lineWidth = 3; [70, 90, 110, 130].forEach(function (d) { c.beginPath(); c.moveTo(hx + d, by - 24); c.lineTo(hx + d, by); c.stroke(); });
+            }
             M.ampel(c, w / 2 + 100, 712, 0.85, m.repariert ? 'gruen' : (Math.sin(t * Math.PI * 2 * 0.9) > 0 ? 'gelb' : 'aus'));
             FZ.male(c, 'polizei', f.x, f.y, f.s, f.z);
             var sortiert = m.autos.filter(function (a) { return !a.weg; }).sort(function (a, b) { return a.y - b.y; });
@@ -797,7 +970,7 @@
         hintergrund: function (s, m, c) {
             var w = s.w, T = m.teich;
             landschaft(c, w, { horizont: 520, boden: 560 });
-            baum(c, w * 0.08, 600, 0.6, 0); baum(c, w * 0.32, 590, 0.5, 2); baum(c, w * 0.92, 600, 0.65, 0);
+            M.baum(c, w * 0.08, 600, 0.6, 0); M.baum(c, w * 0.32, 590, 0.5, 2); M.baum(c, w * 0.92, 600, 0.65, 0);
             M.ellipse(c, T.x, T.y, T.rx + 14, T.ry + 8, '#8d6e53', 0);
             M.ellipse(c, T.x, T.y, T.rx, T.ry, '#4cc9f0', 5);
             M.ellipse(c, T.x - 60, T.y - 12, 70, 10, 'rgba(255,255,255,.4)', 0);
@@ -827,7 +1000,7 @@
             m.spot = { x: w * 0.4, y: 840 };
             var plaetze = [];
             for (i = 0; i < 7; i++) { plaetze.push({ x: w * (0.27 + i * 0.105), y: i % 2 ? 790 : 905, s: 1.15 + (i % 3) * 0.12 }); }
-            var dinge = AF.mische(['igel', 'katze', 'eule', 'hase', 'ente', 'leer']);
+            var dinge = AF.mische(['igel', 'katze', 'eule', 'hase', 'ente', 'maus']);
             var hundIdx = AF.ganz(4, 6);
             m.buesche = plaetze.map(function (p, j) { return { x: p.x, y: p.y, s: p.s, ding: j === hundIdx ? 'hund' : dinge.pop() || 'leer', licht: 0, gefunden: false, t: 0 }; });
             m.besitzer = { x: w * 0.12, y: 930 };
@@ -857,8 +1030,8 @@
                             sag('Da ist der Hund!', { vorrang: true });
                         } else if (b.ding === 'leer') { ton('knacks'); }
                         else {
-                            ton({ igel: 'boing', katze: 'miau', eule: 'piep', hase: 'sprung', ente: 'quak' }[b.ding]);
-                            sag({ igel: 'Ein Igel!', katze: 'Eine Katze!', eule: 'Eine Eule! Huhu!', hase: 'Ein Hase!', ente: 'Eine Ente!' }[b.ding]);
+                            ton({ igel: 'boing', katze: 'miau', eule: 'piep', hase: 'sprung', ente: 'quak', maus: 'quiek' }[b.ding]);
+                            sag({ igel: 'Ein Igel!', katze: 'Eine Katze!', eule: 'Eine Eule! Huhu!', hase: 'Ein Hase!', ente: 'Eine Ente!', maus: 'Eine Maus! Piep piep!' }[b.ding]);
                         }
                     }
                 });
@@ -882,8 +1055,8 @@
             var w = s.w;
             landschaft(c, w, { nacht: 0.92, horizont: 600, boden: 700 });
             M.sterne(c, w, 500, 0, 0.9);
-            mond(c, w * 0.85, 120, 44, '#0f1f4f');
-            [0.05, 0.18, 0.95].forEach(function (f) { baum(c, w * f, 720, 0.7, 1); });
+            M.mond(c, w * 0.85, 120, 44, '#0f1f4f');
+            [0.05, 0.18, 0.95].forEach(function (f) { M.baum(c, w * f, 720, 0.7, 1); });
         },
         dunkel: function (s, m, c) {
             var cv = AF.leinwand(), k = cv.width / s.w / 3;
@@ -916,7 +1089,7 @@
             var t = s.zt, f = m.fz;
             m.buesche.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (b) {
                 if (!b.gefunden && b.ding !== 'leer') { maleDing(c, b.ding, b.x + 10, b.y - 30, 0.8, t); }
-                busch(c, b.x, b.y, b.s, '#3f8f45');
+                M.busch(c, b.x, b.y, b.s, '#3f8f45');
             });
             ART.suchen.dunkel(s, m, c);
             // found friends stay lit
@@ -945,6 +1118,7 @@
         else if (ding === 'eule') { eule(c, x, y + 30 * sk, 0.9 * sk, t); }
         else if (ding === 'hase') { hase(c, x, y + 30 * sk, 0.95 * sk, t); }
         else if (ding === 'ente') { M.ente(c, x, y + 30 * sk, 0.9 * sk, { t: t }); }
+        else if (ding === 'maus') { maus(c, x, y + 30 * sk, 1.0 * sk, t); }
     }
 
     // ---- 6. first aid: spray, then plaster (kranken) ----
@@ -1032,13 +1206,12 @@
         hintergrund: function (s, m, c) {
             var w = s.w;
             landschaft(c, w, { horizont: 600, boden: 700 });
-            baum(c, w * 0.05, 720, 0.7, 0); baum(c, w * 0.95, 720, 0.75, 2);
+            M.baum(c, w * 0.05, 720, 0.7, 0); M.baum(c, w * 0.95, 720, 0.75, 2);
             // swing in the background
             var sx = w * 0.38;
             M.linie(c, sx - 90, 840, sx - 60, 620, '#e63946', 12); M.linie(c, sx + 90, 840, sx + 60, 620, '#e63946', 12);
             M.linie(c, sx - 70, 620, sx + 70, 620, '#e63946', 12);
-            M.linie(c, sx - 20, 624, sx - 20, 760, M.LINIE, 3); M.linie(c, sx + 20, 624, sx + 20, 760, M.LINIE, 3);
-            M.box(c, sx - 32, 758, 64, 12, 4, '#ffc300', 3);
+
             // slide
             var rx = w * 0.72;
             M.linie(c, rx, 860, rx, 640, '#3a6ea5', 10); M.linie(c, rx + 30, 860, rx + 30, 640, '#3a6ea5', 10);
@@ -1048,6 +1221,12 @@
         },
         male: function (s, m, c) {
             var t = s.zt, f = m.fz, P = m.pat;
+            var sx = s.w * 0.38, sw = Math.sin(t * 2.2) * 0.42;
+            c.save(); c.translate(sx, 624); c.rotate(sw);
+            M.linie(c, -20, 0, -20, 136, M.LINIE, 3); M.linie(c, 20, 0, 20, 136, M.LINIE, 3);
+            M.person(c, 0, 136, 0.55, 'kind2', { t: t, arme: 'hoch' });
+            M.box(c, -32, 132, 64, 12, 4, '#ffc300', 3);
+            c.restore();
             FZ.male(c, 'kranken', f.x, f.y, f.s, f.z);
             M.person(c, f.x + 200, f.y - 2, 1.0, 'sani', { t: t, arme: m.froh ? 'hoch' : null, winken: m.froh ? 0 : 0 });
             koffer(c, m.koffer.x, m.koffer.y, 1);
@@ -1057,13 +1236,7 @@
                 if (!m.pflasterDran) { M.kreis(c, m.wunde.x, m.wunde.y - huepf, 14, '#ff8fa3', 0); M.kreis(c, m.wunde.x + 4, m.wunde.y - huepf - 3, 6, '#ff6b81', 0); }
                 else { pflaster(c, m.wunde.x, m.wunde.y - huepf, 0.28, 1.4); }
             } else {
-                M.person(c, P.x, P.y - huepf, 1.9, 'kind', { t: t, arme: m.froh ? 'hoch' : null });
-                var hy = P.y - huepf - 135 * 1.9;
-                if (!m.froh) {   // sad face over the smile
-                    var kr = 34 * 1.9;
-                    M.ellipse(c, P.x, hy + kr * 0.4, kr * 0.44, kr * 0.24, M.F.haut, 0);
-                    c.beginPath(); c.arc(P.x, hy + kr * 0.64, kr * 0.2, 1.2 * Math.PI, 1.8 * Math.PI); c.lineWidth = 6; c.strokeStyle = M.LINIE; c.stroke();
-                }
+                M.person(c, P.x, P.y - huepf, 1.9, 'kind', { t: t, arme: m.froh ? 'hoch' : null, traurig: !m.froh });
                 if (!m.pflasterDran) { M.kreis(c, m.wunde.x, m.wunde.y - huepf, 14, '#ff8fa3', 0); M.kreis(c, m.wunde.x + 5, m.wunde.y - huepf - 3, 6, '#ff6b81', 0); }
                 else { pflaster(c, m.wunde.x, m.wunde.y - huepf, 0.2, 0.3); }
             }
@@ -1083,9 +1256,9 @@
     ART.baggern = {
         start: function (s, m) {
             var w = s.w;
-            var x0 = Math.max(250, w * 0.17);
-            m.kipper = { x: x0, y: 900, s: 0.62, z: { richtung: -1, ladung: 0, kipp: 0, ladungFarbe: m.id === 'aeste' ? '#7a8f3e' : '#9aa1ab' }, v: 0, faehrt: false };
-            m.fz = { typ: 'bagger', x: x0 + 420, y: 900, s: 0.85, z: { arm1: 1.0, arm2: 2.1, loeffel: 1.0, ladung: 0 }, vonX: -500 };
+            var x0 = Math.max(215, w * 0.15);
+            m.kipper = { x: x0, y: 900, s: 0.6, z: { richtung: -1, ladung: 0, kipp: 0, ladungFarbe: m.id === 'aeste' ? '#7a8f3e' : '#9aa1ab' }, v: 0, faehrt: false };
+            m.fz = { typ: 'bagger', x: x0 + 400, y: 900, s: 0.82, z: { arm1: 1.0, arm2: 2.1, loeffel: 1.0, ladung: 0 }, vonX: -500 };
             var f = m.fz, b0 = f.x + 140 * f.s;
             m.boden = 905;
             var defs = m.id === 'aeste' ? [[100, 0, 40], [175, 0, 40], [255, 0, 40], [315, 0, 38], [215, 1, 36]] : [[110, 0, 42], [195, 0, 46], [285, 0, 40], [152, 1, 36], [240, 1, 38]];
@@ -1157,9 +1330,9 @@
                 if (m.schritt2 === 'zurueckDreh') { ruhe(3); }
                 if (m.drehK >= 1) { m.drehK = 0; m.sx = m.dir; weiter(m.schritt2 === 'dreh' ? 'ueber' : 'ruhe'); }
             } else if (m.schritt2 === 'ueber') {
-                if (ziel(dumpX + 26, dumpY - 110, 0.15) < 0.06 || m.st > 1.4) { weiter('kippen'); }
+                if (ziel(dumpX + 70, dumpY - 62, 0.15) < 0.06 || m.st > 1.4) { weiter('kippen'); }
             } else if (m.schritt2 === 'kippen') {
-                ziel(dumpX + 26, dumpY - 110, -1.7, 4);
+                ziel(dumpX + 70, dumpY - 62, -1.7, 4);
                 if (m.st > 0.35 && a && a.imLoeffel) {
                     var lw = B.loeffelWelt(m);
                     a.imLoeffel = false; z.ladung = 0;
@@ -1204,9 +1377,9 @@
             var arbeit = Math.abs(z.arm1 - vor.a1) + Math.abs(z.arm2 - vor.a2) + Math.abs(z.loeffel - vor.l);
             if (m.hyd) { m.hyd.setze('wert', AF.klemm(arbeit / dt * 0.6, 0, 1)); }
             if (m.motor) { m.motor.setze('gas', AF.klemm(0.15 + arbeit / dt * 0.4, 0, 0.9)); }
-            if (m.bereit && arbeit / dt > 0.3 && Math.random() < dt * 4) {
+            if (m.bereit && arbeit / dt > 0.3 && Math.random() < dt * 2.2) {
                 var ex = f.x + (-88) * f.s * m.sx, ey = f.y - 200 * f.s;
-                s.fx.spritz('rauch', ex, ey, 1, { vy: -90, streu: 15, r: 0.5 });
+                s.fx.spritz('rauch', ex, ey, 1, { vy: -80, streu: 12, r: 0.32, dauer: 0.7 });
             }
         },
         // remove a thing: what lay on it drops down
@@ -1225,7 +1398,7 @@
         hintergrund: function (s, m, c) {
             var w = s.w;
             landschaft(c, w, { horizont: 600 });
-            baum(c, w * 0.08, 760, 0.55, 1); baum(c, w * 0.5, 760, 0.6, 0);
+            M.baum(c, w * 0.08, 760, 0.55, 1); M.baum(c, w * 0.5, 760, 0.6, 0);
             if (m.id === 'aeste') {   // the stump of the fallen tree
                 M.box(c, w - 220, 760, 70, 70, 10, M.F.holz, 6);
                 M.ellipse(c, w - 185, 760, 35, 12, '#d4a373', 5);
@@ -1279,7 +1452,7 @@
             m.tip = FZ.welt(f.x, f.y, f.s, 1, FZ.punkt('abschlepp', 'spitze', f.z));
             var A = m.auto = { s: 0.72, form: AF.ganz(0, 1), farbe: AF.wahl(['#9b5de5', '#4cc9f0', '#2a9d8f', '#e63946']), rad: 0 };
             A.rot0 = m.graben ? 0.24 : 0; A.rot = A.rot0;
-            A.py0 = m.graben ? 958 : m.strasseY + 2; A.py = A.py0;
+            A.py0 = m.graben ? 940 : m.strasseY + 2; A.py = A.py0;
             ART.abschleppen.richte(m);
             m.zustand = 'runter'; m.heb = 0; m.zt = 0; m.automatik = false; m.v = 0;
             m.fahrer = { x: Math.max(170, A.px - 100), y: m.strasseY + (m.graben ? -10 : 2) };
@@ -1308,14 +1481,14 @@
             var f = m.fz, z = f.z, A = m.auto, B = ART.abschleppen;
             m.zt += dt;
             var tipY = f.y + (-130 - Math.sin(z.arm) * 150) * f.s;
-            var p = m.drueck ? s.zeiger[m.drueck.id] : null;
+            var p = m.drueck ? zeigerId(s, m.drueck.id) : null;
             var lang = m.drueck && s.zt - m.drueck.t0 > 0.35;
-            if (m.zustand !== 'zieht') {
+            if (m.zustand === 'runter') {
                 m.dampfT -= dt;
                 if (m.dampfT <= 0) {
-                    m.dampfT = 0.22;
-                    var dp = dreh({ x: 210 * A.s, y: -95 * A.s }, A.rot);
-                    s.fx.spritz('dampf', A.px + dp.x, A.py + dp.y, 1, { vy: -90, streu: 20, r: 0.7 });
+                    m.dampfT = 0.32;
+                    var dp = dreh({ x: 190 * A.s, y: -95 * A.s }, A.rot);
+                    s.fx.spritz('dampf', A.px + dp.x, A.py + dp.y, 1, { vx: -40, vy: -70, streu: 15, r: 0.5, dauer: 0.8 });
                 }
             }
             var ap = B.punkt(m), seilZiel = (ap.y - tipY) / f.s - 24;
@@ -1366,11 +1539,11 @@
         hintergrund: function (s, m, c) {
             var w = s.w, i;
             landschaft(c, w, { horizont: 580 });
-            for (i = 0; i < 3; i++) { baum(c, w * (0.1 + i * 0.35), 720, 0.55, i % 3); }
+            for (i = 0; i < 3; i++) { M.baum(c, w * (0.1 + i * 0.35), 720, 0.55, i % 3); }
             if (m.graben) {
                 M.strasse(c, 0, w, 780, 100, 0);
                 c.fillStyle = '#4ea43a'; c.fillRect(0, 880, w, 120);
-                c.fillStyle = '#3d7f33'; c.beginPath(); c.ellipse(m.auto.px + 90, 1000, 300, 95, 0, Math.PI, TAU); c.fill();
+                c.fillStyle = '#3d7f33'; c.beginPath(); c.ellipse(m.auto.px + 90, 990, 300, 100, 0, Math.PI, TAU); c.fill();
             } else {
                 M.gehweg(c, 0, w, 790, 40);
                 M.strasse(c, 0, w, 830, 130, 0);
@@ -1395,23 +1568,23 @@
 
     // ================= SCENE =================
     function layout(s) {
-        var w = s.w, links = 46, rechts = w - 46, n = BUCHTEN.length, bw = (rechts - links) / n;
+        var w = s.w, links = 34, rechts = w - 34, n = BUCHTEN.length, bw = (rechts - links) / n;
         s.buchten = BUCHTEN.map(function (b, i) {
             var x = links + i * bw, alt = s.buchten ? s.buchten[i] : null;
-            var mass = FZ.mass[b.typ], len = b.typ === 'bagger' ? 470 : mass.r - mass.l, hoehe = b.typ === 'bagger' ? 300 : -mass.o;
-            var sc = Math.min((bw - 18 - 8) / len, (BODEN - TUER_OBEN - 60) / hoehe, 0.62);
-            var mitte = b.typ === 'bagger' ? (-180 + 290) / 2 : (mass.l + mass.r) / 2;
+            var mass = FZ.mass[b.typ], len = b.typ === 'bagger' ? 480 : mass.r - mass.l, hoehe = b.typ === 'bagger' ? 335 : -mass.o;
+            var sc = Math.min((bw - 34) / len, (BODEN - TUER_OBEN - 34) / hoehe, 0.66);
+            var mitte = b.typ === 'bagger' ? (-180 + 300) / 2 : (mass.l + mass.r) / 2;
             return {
-                typ: b.typ, farbe: b.farbe, zeichen: b.zeichen, x: x + 9, y: TUER_OBEN, w: bw - 18, h: BODEN - TUER_OBEN,
+                typ: b.typ, farbe: b.farbe, zeichen: b.zeichen, x: x + 6, y: TUER_OBEN, w: bw - 12, h: BODEN - TUER_OBEN,
                 auf: alt ? alt.auf : 0, aufZiel: alt ? alt.aufZiel : 0, zuIn: 0, licht: 0, huepf: -9, weg: alt ? alt.weg : false,
                 sc: sc, fx: x + bw / 2 - mitte * sc
             };
         });
-        s.turm = { x: w * 0.15, y: 172 };
-        s.heliPos = { x: w * 0.84, y: DACH - 2, s: 0.5 };
-        s.knopf = { x: w * 0.15, y: 402, r: 52 };
-        s.regal = { x0: w * 0.29, x1: w * 0.66, y: 410 };
-        s.fenster = { x: w * 0.73, y: 340 };
+        s.turm = { x: w * 0.15, y: 232 };
+        s.heliPos = { x: w * 0.84, y: DACH - 2, s: 0.52 };
+        s.knopf = { x: w * 0.12, y: 480, r: 62 };
+        s.regal = { x0: w * 0.235, x1: w * 0.6, y: 492 };
+        s.fenster = { x: w * 0.65, y: 418, n: 3, art: ['feuerwehr', 'polizei', 'sani'], wink: [-9, -9, -9] };
         s.hund = { x: w - 150, bell: s.hund ? s.hund.bell : -9 };
     }
     function bucht(s, typ) { return s.buchten.filter(function (b) { return b.typ === typ; })[0] || null; }
@@ -1420,7 +1593,7 @@
         return { x: R.x0 + d * (i + 0.5), y: R.y };
     }
     function posen(typ) {
-        if (typ === 'bagger') { return { arm1: 1.2, arm2: 2.5, loeffel: 1.5 }; }
+        if (typ === 'bagger') { return { arm1: 0.95, arm2: 2.6, loeffel: 1.6 }; }
         return {};
     }
     function naechsteMission(s) {
@@ -1481,7 +1654,7 @@
             schleife(s, 'motor', 'motor', { art: MOTOR[r.typ], gas: 0.5 });
             sag(LOS[r.typ]);
         }
-        var x0 = b.fx, y0 = BODEN - 4, s0 = b.sc, y1 = 968, s1 = b.sc * 1.3, x = x0, y = y0, sc = s0, alt = r.x || x0;
+        var x0 = b.fx, y0 = BODEN - 4, s0 = b.sc, y1 = 982, s1 = b.sc * 1.2, x = x0, y = y0, sc = s0, alt = r.x || x0;
         if (r.t > 0.9 && r.t <= 1.6) { var k = AF.ease.sanft((r.t - 0.9) / 0.7); y = AF.misch(y0, y1, k); sc = AF.misch(s0, s1, k); }
         else if (r.t > 1.6) { var k2 = (r.t - 1.6) / 1.3; x = x0 + k2 * k2 * (w + 500 - x0); y = y1; sc = s1; }
         r.x = x; r.y = y; r.sc = sc;
@@ -1498,8 +1671,10 @@
         s.fahrt = { typ: typ, t: 0, weg: 0, ziel: bagger ? 1300 : 2300, v: bagger ? 120 : 260, vMax: bagger ? 280 : 500, boost: 0, autos: [], naechstes: 0.4, x: s.w * 0.33,
             z: { licht: 0, rad: 0, rotor: 0, art: 'polizei', arm1: 1.2, arm2: 2.5, loeffel: 1.5 }, ende: 0, huepf: -9 };
         var f = s.fahrt;
-        f.sc = typ === 'hubschrauber' ? 0.55 : Math.min(0.62, 300 / (FZ.mass[typ].r - FZ.mass[typ].l) * 1.0);
-        if (bagger) { f.sc = 0.48; }
+        f.sc = typ === 'hubschrauber' ? 0.64 : Math.min(0.74, 345 / (FZ.mass[typ].r - FZ.mass[typ].l));
+        if (bagger) { f.sc = 0.58; }
+        f.himmel = { id: 'fahrt', zoom: 1, erledigt: false };
+        himmelStart(s, f.himmel);
         if (typ === 'hubschrauber') { schleife(s, 'heli', 'hubschrauber'); }
         else {
             schleife(s, 'motor', 'motor', { art: MOTOR[typ], gas: 0.7 });
@@ -1539,6 +1714,7 @@
             a.rad = (a.rad || 0) + Math.abs(a.v) * dt / (30 * a.s);
         });
         f.autos = f.autos.filter(function (a) { return a.x > -400; });
+        himmelSchritt(s, f.himmel, dt);
         if (f.weg >= f.ziel && f.ende === 0) { f.ende = 0.001; }
         if (f.ende > 0) {
             f.ende += dt;
@@ -1553,6 +1729,15 @@
         M.sonne(c, w * 0.82, 110, 46, t);
         var wo = weg * 0.05;
         [0, 1, 2].forEach(function (i) { var x = ((i * 620 - wo) % (w + 500) + w + 500) % (w + 500) - 250; M.wolke(c, x, 110 + i * 45, 0.6 + i * 0.1, 0.9); });
+        // far town (drawn once, scrolls very slowly) and life in the sky
+        if (!f.stadtBild || f.stadtW !== w) {
+            var kk = AF.leinwand().width / w, sb = document.createElement('canvas');
+            sb.width = Math.ceil((w + 600) * kk); sb.height = Math.ceil(420 * kk);
+            var sc2 = sb.getContext('2d'); sc2.scale(kk, kk); skyline(sc2, w + 600, 400);
+            f.stadtBild = sb; f.stadtW = w;
+        }
+        c.drawImage(f.stadtBild, -((weg * 0.04) % 600), 240, w + 600, 420);
+        himmelMale(s, f.himmel, c);
         M.huegel(c, 0, w, 600, 80, '#a9dc8c', weg * 0.0012, 2);
         M.huegel(c, 0, w, 650, 50, '#86cf6f', 2.2 + weg * 0.003, 3);
         c.fillStyle = M.F.gras; c.fillRect(0, 700, w, 80);
@@ -1560,8 +1745,8 @@
         var off = weg * 0.6, abst = 240, i0 = Math.floor(off / abst) - 1, i;
         for (i = i0; i < i0 + Math.ceil(w / abst) + 3; i++) {
             var x = i * abst - off, h = ((i * 7919) % 97 + 97) % 97;
-            if (h % 5 === 0 || h % 5 === 3) { baum(c, x + 120, 772, 0.5 + (h % 3) * 0.06, h % 3); }
-            else if (h % 5 === 4) { busch(c, x + 120, 772, 1.0, '#3f9e45'); }
+            if (h % 5 === 0 || h % 5 === 3) { M.baum(c, x + 120, 772, 0.5 + (h % 3) * 0.06, h % 3); }
+            else if (h % 5 === 4) { M.busch(c, x + 120, 772, 1.0, '#3f9e45'); }
             else { M.haus(c, x + 30, 772, 180, 140 + (h % 4) * 30, { farbe: ['#f4a261', '#90be6d', '#e9c46a', '#8ecae6', '#f28482'][h % 5], dach: ['#9c3d2e', '#577590', '#6d597a'][h % 3] }); }
         }
         M.gehweg(c, 0, w, 772, 30);
@@ -1571,7 +1756,7 @@
         if (f.typ === 'hubschrauber') {
             f.autos.forEach(function (a) { if (a.y >= 950) { FZ.male(c, 'auto', a.x, a.y, a.s, { farbe: a.farbe, form: a.form, rad: a.rad }); } });
             M.schatten(c, f.x, 985, 120, 0.12);
-            FZ.male(c, 'hubschrauber', f.x, 380 + Math.sin(t * 2) * 12, f.sc, f.z);
+            FZ.male(c, 'hubschrauber', f.x, 470 + Math.sin(t * 2) * 12, f.sc, f.z);
         } else {
             var hp = Math.max(0, 1 - (t - f.huepf) / 0.35) * 14 + Math.abs(Math.sin(t * 9)) * 2;
             f.z.federn = -hp;
@@ -1585,7 +1770,7 @@
         }
     }
     function runterFahrt(s, p) {
-        var f = s.fahrt, fy = f.typ === 'hubschrauber' ? 380 : 980, m = FZ.mass[f.typ];
+        var f = s.fahrt, fy = f.typ === 'hubschrauber' ? 470 : 980, m = FZ.mass[f.typ];
         if (p.x > f.x + m.l * f.sc - 30 && p.x < f.x + m.r * f.sc + 30 && p.y > fy + m.o * f.sc - 40 && p.y < fy + 20) {
             ton('hupe', { art: HUPE[f.typ] }); f.huepf = s.zt;
             s.fx.spritz('stern', p.x, p.y, 6, { streu: 260 });
@@ -1601,8 +1786,8 @@
         var mis = MISSIONEN[id];
         stoppAlle(s);
         s.phase = 'einsatz'; s.mission = id; s.fx.leer(); s.bg = null;
-        var m = s.m = { id: id, def: mis, t: 0, bereit: false, an: 0, erledigt: false, ruhe: 0, sprech: 0 };
-        ART[mis.art].start(s, m);
+        var m = s.m = { id: id, def: mis, t: 0, bereit: false, an: 0, erledigt: false, ruhe: 0, sprech: 0, zoom: ZOOM[id] || 1.15 };
+        imZoom(s, function () { ART[mis.art].start(s, m); himmelStart(s, m); });
         var f = m.fz;
         f.z.licht = 0;
         f.zielX = f.x; f.zielY = f.y;
@@ -1639,6 +1824,7 @@
         if (FZ.EINSATZ.indexOf(f.typ) >= 0 || f.typ === 'abschlepp' || f.typ === 'bagger') { f.z.licht = s.zt; }
         if (f.typ === 'hubschrauber') { f.z.rotor = (f.z.rotor || 0) + dt * 38; }
         A.schritt(s, m, dt);
+        himmelSchritt(s, m, dt);
         if (m.erledigt) {
             m.endeT = (m.endeT || 0) + dt;
             if (m.endeT > 3.6 && !m.blende) { m.blende = true; blende(s, function () { starteHeim(s); }); }
@@ -1673,7 +1859,7 @@
             if (h.t > 2.4 && !h.stern) { h.stern = true; sternFlug(s, H.x, H.y - 60); }
             return;
         }
-        var x1 = b.fx, y1 = 968, s1 = b.sc * 1.3, alt = h.x != null ? h.x : -400;
+        var x1 = b.fx, y1 = 982, s1 = b.sc * 1.2, alt = h.x != null ? h.x : -400;
         if (h.t <= 1.3) { var k1 = AF.ease.raus(h.t / 1.3); h.x = AF.misch(-400, x1, k1); h.y = y1; h.sc = s1; }
         else if (h.t <= 2.3) {
             if (!h.rueck) { h.rueck = true; ton('quietsch'); schleife(s, 'rueck', 'rueckwarn'); }
@@ -1693,31 +1879,29 @@
     function maleTuer(c, b) {
         var oben = b.y, unten = b.y + b.h, pu = unten - b.auf * b.h;
         if (pu > oben + 3) {
-            var x = b.x, w = b.w, fo = Math.max(oben, pu - b.h * 0.66), fu = pu - b.h * 0.09;
+            var x = b.x, w = b.w, fo = Math.max(oben + 4, pu - b.h * 0.86), fu = pu - 7, gx = x + 9, gw = w - 18;
             c.save();
             c.beginPath(); c.rect(x, oben, w, pu - oben);
-            if (fu > oben + 6) { c.rect(x + 12, fo, w / 2 - 18, fu - fo); c.rect(x + w / 2 + 6, fo, w / 2 - 18, fu - fo); }
+            if (fu > fo + 6) { c.rect(gx, fo, gw, fu - fo); }
             c.fillStyle = b.farbe; c.fill('evenodd');
             c.clip('evenodd');
             c.strokeStyle = M.ton(b.farbe, -0.22); c.lineWidth = 3;
-            for (var y = pu - 16; y > oben; y -= 22) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y); c.stroke(); }
+            for (var y = pu - 4; y > oben; y -= 20) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y); c.stroke(); }
             c.restore();
-            if (fu > oben + 6) {
-                c.fillStyle = 'rgba(200,232,255,.22)';
-                c.fillRect(x + 12, fo, w / 2 - 18, fu - fo); c.fillRect(x + w / 2 + 6, fo, w / 2 - 18, fu - fo);
-                c.fillStyle = 'rgba(255,255,255,.28)';
-                [x + 12, x + w / 2 + 6].forEach(function (gx) { c.beginPath(); c.moveTo(gx + 8, fu); c.lineTo(gx + 30, fo); c.lineTo(gx + 44, fo); c.lineTo(gx + 22, fu); c.fill(); });
-                c.lineWidth = 4; c.strokeStyle = M.LINIE;
-                c.strokeRect(x + 12, fo, w / 2 - 18, fu - fo); c.strokeRect(x + w / 2 + 6, fo, w / 2 - 18, fu - fo);
-                var mid = fo + (fu - fo) * 0.3;
-                if (mid > fo + 4) { M.linie(c, x + 12, mid, x + w / 2 - 6, mid, b.farbe, 7); M.linie(c, x + w / 2 + 6, mid, x + w - 12, mid, b.farbe, 7); }
+            if (fu > fo + 6) {
+                c.fillStyle = 'rgba(200,232,255,.18)'; c.fillRect(gx, fo, gw, fu - fo);
+                c.fillStyle = 'rgba(255,255,255,.22)';
+                c.beginPath(); c.moveTo(gx + 10, fu); c.lineTo(gx + 40, fo); c.lineTo(gx + 58, fo); c.lineTo(gx + 28, fu); c.fill();
+                c.beginPath(); c.moveTo(gx + gw - 60, fu); c.lineTo(gx + gw - 40, fo); c.lineTo(gx + gw - 32, fo); c.lineTo(gx + gw - 52, fu); c.fill();
+                // thin section lines of a glass door, high up so they do not cut the vehicle
+                var l1 = fo + (fu - fo) * 0.22;
+                if (l1 > fo + 4) { M.linie(c, gx, l1, gx + gw, l1, b.farbe, 5); }
+                c.lineWidth = 4; c.strokeStyle = M.LINIE; c.strokeRect(gx, fo, gw, fu - fo);
             }
             c.lineWidth = 5; c.strokeStyle = M.LINIE; c.strokeRect(x, oben, w, pu - oben);
-            M.box(c, x + w / 2 - 22, pu - 16, 44, 9, 4, M.ton(b.farbe, -0.35), 0);
         }
         M.box(c, b.x - 6, b.y - 18, b.w + 12, 22, 6, '#6c757d', 4);
-    }
-    function maleWache(s, c) {
+    }    function maleWache(s, c) {
         var w = s.w, t = s.zt, a = s.alarm;
         M.himmel(c, w, AF.H, 0);
         M.sonne(c, w * 0.67, 92, 40, t);
@@ -1744,9 +1928,9 @@
         // building
         M.box(c, 30, DACH, w - 60, BODEN - DACH + 4, 6, '#e07a5f');
         c.strokeStyle = 'rgba(120,40,30,.12)'; c.lineWidth = 3;
-        for (var y = DACH + 28; y < 470; y += 28) { c.beginPath(); c.moveTo(34, y); c.lineTo(w - 34, y); c.stroke(); }
+        for (var y = DACH + 28; y < BAND; y += 28) { c.beginPath(); c.moveTo(34, y); c.lineTo(w - 34, y); c.stroke(); }
         M.box(c, 18, DACH - 16, w - 36, 26, 6, '#3d405b');
-        M.box(c, 30, 468, w - 60, 22, 0, '#f2cc8f', 4);
+        M.box(c, 30, BAND, w - 60, 30, 0, '#f2cc8f', 4);
         // alarm button with a bell
         var K = s.knopf, ky = M.knopf(c, K.x, K.y, K.r, '#e63946', s.knopfDruck > 0);
         glocke(c, K.x + (a ? Math.sin(t * 30) * 3 : 0), ky, 1.15);
@@ -1757,16 +1941,18 @@
         var voll = s.sterne >= 10 && s.sterne % 10 === 0 ? 10 : s.sterne % 10;
         for (i = 0; i < 10; i++) { var sp = slotPos(s, i); stern5(c, sp.x, sp.y, 22, i < voll); }
         var pokale = Math.min(8, Math.floor((s.sterne - 1) / 10));
-        for (i = 0; i < pokale; i++) { pokal(c, R.x0 + 20 + i * 44, DACH + 40, 0.5); }
+        for (i = 0; i < pokale; i++) { pokal(c, R.x0 + 20 + i * 44, R.y - 70, 0.5); }
         // window with a firefighter
         var F = s.fenster;
-        M.box(c, F.x, F.y, 104, 104, 8, '#bde0fe', 5);
-        c.save(); M.rr(c, F.x, F.y, 104, 104, 8); c.clip();
-        M.person(c, F.x + 52, F.y + 170, 0.9, 'feuerwehr', { t: t, winken: a || s.winkT > 0 ? 1 : 0 });
-        c.restore();
-        M.linie(c, F.x + 52, F.y, F.x + 52, F.y + 104, M.LINIE, 4);
-        M.box(c, F.x + 130, F.y, 104, 104, 8, '#bde0fe', 5);
-        M.linie(c, F.x + 182, F.y, F.x + 182, F.y + 104, M.LINIE, 4);
+        for (i = 0; i < F.n; i++) {
+            var fx = F.x + i * 122;
+            M.box(c, fx, F.y, 108, 112, 8, '#bde0fe', 5);
+            c.save(); M.rr(c, fx, F.y, 108, 112, 8); c.clip();
+            var winkt = a || t - F.wink[i] < 1.6;
+            M.person(c, fx + 54, F.y + 176, 0.9, F.art[i], { t: t + i, winken: winkt ? 1 : 0 });
+            c.restore();
+            M.box(c, fx - 6, F.y + 108, 120, 12, 4, '#f2cc8f', 4);
+        }
         // bays
         s.buchten.forEach(function (b) {
             M.box(c, b.x, b.y, b.w, b.h, 0, '#3d405b', 0);
@@ -1779,7 +1965,7 @@
                 FZ.male(c, b.typ, b.fx, BODEN - 4, b.sc, z);
             }
             maleTuer(c, b);
-            zeichen(c, b.zeichen, b.x + b.w / 2, 480, 26, t);
+            zeichen(c, b.zeichen, b.x + b.w / 2, BAND + 15, 25, t);
             if (a && MISSIONEN[a.id].fz === b.typ && (a.hilfe || a.t > 5)) {
                 M.rr(c, b.x - 8, b.y - 26, b.w + 16, b.h + 30, 14);
                 c.lineWidth = 12; c.strokeStyle = 'rgba(255,220,60,' + (0.5 + 0.4 * Math.sin(t * 6)) + ')'; c.stroke();
@@ -1792,7 +1978,7 @@
         c.fillStyle = '#b8bec6'; c.fillRect(0, BODEN, w, AF.H - BODEN);
         c.fillStyle = '#9aa1ab'; c.fillRect(0, BODEN, w, 8);
         c.fillStyle = '#ffd23f';
-        s.buchten.forEach(function (b) { c.fillRect(b.x + 6, BODEN + 22, 8, 150); c.fillRect(b.x + b.w - 14, BODEN + 22, 8, 150); });
+        s.buchten.forEach(function (b) { c.fillRect(b.x + 6, BODEN + 14, 8, 90); c.fillRect(b.x + b.w - 14, BODEN + 14, 8, 90); });
         // hydrant and the station dog on the apron
         var hx = 70, hy = 992;
         M.box(c, hx - 18, hy - 70, 36, 70, 10, '#e63946'); M.box(c, hx - 28, hy - 52, 56, 14, 6, '#c1121f'); M.kreis(c, hx, hy - 74, 14, '#c1121f');
@@ -1804,7 +1990,7 @@
         if (s.phase === 'heim' && s.heim.typ === 'hubschrauber' && s.heim.x != null) { FZ.male(c, 'hubschrauber', s.heim.x, s.heim.y, s.heim.sc, s.heim.z); }
         // alarm bubble
         if (a) {
-            var k = AF.ease.feder(AF.klemm(a.t / 0.6, 0, 1)), bx = w / 2, by = 150, br = 122 * k;
+            var k = AF.ease.feder(AF.klemm(a.t / 0.6, 0, 1)), bx = w / 2, by = 168, br = 128 * k;
             if (br > 2) {
                 M.poly(c, [bx - br * 0.72, by + br * 0.45, T.x + 60, T.y + 6, bx - br * 0.9, by + br * 0.18], '#ffffff', 5);
                 M.kreis(c, bx, by, br + 8, '#ffffff', 6);
@@ -1850,10 +2036,18 @@
         var b = s.buchten.filter(function (q) { return p.x >= q.x - 6 && p.x <= q.x + q.w + 6 && p.y >= q.y - 50 && p.y <= BODEN + 60; })[0];
         if (b) { waehle(s, b.typ); return; }
         if (AF.abst(p.x, p.y, s.turm.x, s.turm.y) < 70) { ton('glocke', { n: 4 }); return; }
-        var F = s.fenster;
-        if (p.x > F.x && p.x < F.x + 104 && p.y > F.y && p.y < F.y + 104) { s.winkT = 1.5; ton('lachen'); return; }
-        if (p.y > BODEN + 20 && Math.abs(p.x - (s.hund.x + 30)) < 90) { s.hund.bell = s.zt; ton('wuff'); s.fx.spritz('herz', s.hund.x + 40, 900, 4, { streu: 120 }); return; }
-        if (s.alarm && AF.abst(p.x, p.y, s.w / 2, 150) < 130) { sag(MISSIONEN[s.alarm.id].ruf, { vorrang: true }); ton('pop'); return; }
+        var F = s.fenster, fi;
+        for (fi = 0; fi < F.n; fi++) {
+            var fx = F.x + fi * 122;
+            if (p.x > fx && p.x < fx + 108 && p.y > F.y && p.y < F.y + 112) {
+                F.wink[fi] = s.zt;
+                if (F.art[fi] === 'polizei') { ton('pfiff'); } else if (F.art[fi] === 'sani') { ton('dingdong'); } else { ton('lachen'); }
+                s.fx.spritz('herz', fx + 54, F.y + 30, 4, { streu: 120 });
+                return;
+            }
+        }
+        if (p.y > BODEN + 2 && Math.abs(p.x - (s.hund.x + 30)) < 90) { s.hund.bell = s.zt; ton('wuff'); s.fx.spritz('herz', s.hund.x + 40, 900, 4, { streu: 120 }); return; }
+        if (s.alarm && AF.abst(p.x, p.y, s.w / 2, 168) < 136) { sag(MISSIONEN[s.alarm.id].ruf, { vorrang: true }); ton('pop'); return; }
         ton('tipp'); s.fx.spritz('stern', p.x, p.y, 5, { streu: 220 });
     }
 
@@ -1906,6 +2100,7 @@
             s.sterne = AF.lies('alarm-sterne', 0);
             s.phase = 'wache'; s.alarm = null; s.ruheBis = 1.4; s.heliRotor = 0; s.heliSpass = 0; s.ruhe = 0; s.knopfDruck = 0; s.winkT = 0;
             layout(s);
+            s.zuBild = function (x, y) { return zuBild(s, x, y); };
         },
         groesse: function (s) {
             layout(s); s.bg = null;
@@ -1947,23 +2142,27 @@
                 if (s.phase === 'raus') { schrittRaus(s, dt); }
                 if (s.phase === 'heim' && s.heim) { schrittHeim(s, dt); }
             } else if (s.phase === 'fahrt') { schrittFahrt(s, dt); }
-            else if (s.phase === 'einsatz') { schrittEinsatz(s, dt); }
+            else if (s.phase === 'einsatz' && s.m) { imZoom(s, function () { schrittEinsatz(s, dt); }); }
             s.fx.schritt(dt);
         },
         male: function (s, c) {
-            if (s.phase === 'fahrt') { maleFahrt(s, c); }
+            if (s.phase === 'fahrt') { maleFahrt(s, c); s.fx.male(c); }
             else if (s.phase === 'einsatz' && s.m) {
-                var m = s.m, A = ART[m.def.art];
-                var bg = vorab(s, 'e-' + m.id, function (cc) { A.hintergrund(s, m, cc); });
-                c.drawImage(bg, 0, 0, s.w, AF.H);
-                if (m.def.art !== 'suchen') { wolken(c, s, 80); }
-                A.male(s, m, c);
-                if (m.bereit && !m.erledigt && m.ruhe > 4.5 && A.hinweis) {
-                    var hp = A.hinweis(s, m);
-                    if (hp) { M.hand(c, hp.x + 10, hp.y + 30, 1.1, s.zt); }
-                }
-            } else { maleWache(s, c); }
-            s.fx.male(c);
+                var m = s.m, A = ART[m.def.art], z = m.zoom;
+                c.save(); c.translate(0, AF.H * (1 - z)); c.scale(z, z);
+                imZoom(s, function () {
+                    var bg = vorab(s, 'e-' + m.id, function (cc) { LTOP = AF.H - AF.H / z; LSTADT = hat(m, 'stadt'); A.hintergrund(s, m, cc); LSTADT = false; LTOP = 0; });
+                    c.drawImage(bg, 0, 0, s.w, AF.H);
+                    himmelMale(s, m, c);
+                    A.male(s, m, c);
+                    if (m.bereit && !m.erledigt && m.ruhe > 4.5 && A.hinweis) {
+                        var hp = A.hinweis(s, m);
+                        if (hp) { M.hand(c, hp.x + 10, hp.y + 30, 1.1, s.zt); }
+                    }
+                    s.fx.male(c);
+                });
+                c.restore();
+            } else { maleWache(s, c); s.fx.male(c); }
             if (s.blende) {
                 var bt = s.blende.t, al = bt < 0.3 ? bt / 0.3 : 1 - (bt - 0.3) / 0.4;
                 c.fillStyle = 'rgba(30,27,75,' + AF.klemm(al, 0, 1) + ')'; c.fillRect(-5, -5, s.w + 10, AF.H + 10);
@@ -1973,18 +2172,21 @@
             s.ruhe = 0;
             if (s.blende) { return; }
             if (s.phase === 'wache' || s.phase === 'raus' || s.phase === 'heim') { runterWache(s, p); }
-            else if (s.phase === 'fahrt') { runterFahrt(s, p); }
+            else if (s.phase === 'fahrt') { himmelTipp(s, s.fahrt.himmel, p); runterFahrt(s, p); }
             else if (s.phase === 'einsatz' && s.m) {
-                var m = s.m; m.ruhe = 0;
-                if (m.bereit && !m.erledigt && ART[m.def.art].runter) { ART[m.def.art].runter(s, m, p); }
-                else { ton('tipp'); s.fx.spritz('stern', p.x, p.y, 5, { streu: 220 }); }
+                var m = s.m, vp = virt(s, p); m.ruhe = 0;
+                imZoom(s, function () {
+                    himmelTipp(s, m, vp);
+                    if (m.bereit && !m.erledigt && ART[m.def.art].runter) { ART[m.def.art].runter(s, m, vp); }
+                    else { ton('tipp'); s.fx.spritz('stern', vp.x, vp.y, 5, { streu: 220 }); }
+                });
             }
         },
         zieh: function (s, p) {
-            if (s.phase === 'einsatz' && s.m && s.m.bereit && !s.m.erledigt) { s.m.ruhe = 0; var A = ART[s.m.def.art]; if (A.zieh) { A.zieh(s, s.m, p); } }
+            if (s.phase === 'einsatz' && s.m && s.m.bereit && !s.m.erledigt) { s.m.ruhe = 0; var A = ART[s.m.def.art], vp = virt(s, p); if (A.zieh) { imZoom(s, function () { A.zieh(s, s.m, vp); }); } }
         },
         hoch: function (s, p) {
-            if (s.phase === 'einsatz' && s.m) { var A = ART[s.m.def.art]; if (A.hoch) { A.hoch(s, s.m, p); } }
+            if (s.phase === 'einsatz' && s.m) { var A = ART[s.m.def.art], vp = virt(s, p); if (A.hoch) { imZoom(s, function () { A.hoch(s, s.m, vp); }); } }
         },
         ende: function (s) { stoppAlle(s); },
         demo: function (s, name) {
@@ -1998,12 +2200,81 @@
                 starteEinsatz(s, id);
                 var m = s.m, f = m.fz;
                 m.an = 1; f.x = f.zielX; f.y = f.zielY; m.bereit = true;
-                if (ART[m.def.art].bereit) { ART[m.def.art].bereit(s, m); }
                 stopp(s, 'sirene'); stopp(s, 'rueck');
-                if (stufe === '2') { demoStufe2(s, m); }
+                imZoom(s, function () {
+                    if (ART[m.def.art].bereit) { ART[m.def.art].bereit(s, m); }
+                    if (stufe === '2') { demoStufe2(s, m); } else if (stufe) { demoPhase(s, m, stufe); }
+                });
             }
         }
     });
+
+    // ---- demo states in the middle of a motion: run the game forward until a condition holds ----
+    function spule(s, bed, sek, jeder) {
+        var def = AF.spiele.alarm, n = 0, max = Math.round(sek * 30);
+        while (n < max && !bed()) { if (jeder) { jeder(n); } def.schritt(s, 1 / 30); n++; }
+        return n < max;
+    }
+    function loeseSofort(s, m) {
+        var art = m.def.art;
+        if (art === 'loeschen') { m.flammen.forEach(function (fl) { fl.aus = true; fl.st = 0; }); return null; }
+        if (art === 'leiter') { m.auto = { x: m.R.x, y: m.R.y }; return null; }
+        if (art === 'verkehr') { return function (n) { if (n % 12 === 0) { ART.verkehr.freigeben(s, m, (n / 12) % 2); } }; }
+        if (art === 'enten') { return function (n) { if (n % 8 === 0) { var e = m.enten.filter(function (q) { return q.zustand === 'warten'; })[0]; if (e) { ART.enten.runter(s, m, { x: e.x, y: e.y - 30 }); } } }; }
+        if (art === 'suchen') { var b = m.buesche.filter(function (q) { return q.ding === 'hund'; })[0]; m.auto = { x: b.x, y: b.y - 40 }; return null; }
+        if (art === 'pflaster') {
+            return function () {
+                if (m.flug || m.schritt2 === 'wirkt' || m.schritt2 === 'fertig') { return; }
+                if (m.ding && m.ding.sichtbar && m.ding.auf >= 1) { ART.pflaster.anwenden(s, m); }
+            };
+        }
+        if (art === 'baggern') { return function () { if (!m.akt && !m.warte.length) { var d = ART.baggern.frei(m)[0]; if (d) { m.warte.push(d); } } }; }
+        if (art === 'abschleppen') { return function () { if (m.zustand === 'runter' || m.zustand === 'haengt') { m.automatik = true; } }; }
+        return null;
+    }
+    // names: <mission>-fertig for every mission; steine/aeste: -schaufel -hoch -dreh -kippen; auto/graben: -haken -hub -zieh;
+    // katze/oma/drachen: -rettung -runter -unten; knie/pfote: -spray; hund: -gefunden; ampel: -faehrt; enten: -gehen
+    function demoPhase(s, m, stufe) {
+        var art = m.def.art, jeder;
+        if (stufe === 'fertig') {
+            jeder = loeseSofort(s, m);
+            spule(s, function () { return m.erledigt; }, 40, jeder);
+            spule(s, function () { return false; }, 1.6);
+            return;
+        }
+        if (art === 'baggern') {
+            m.warte.push(m.dinge[1]);
+            var b = { schaufel: function () { return m.schritt2 === 'schaufeln' && m.st > 0.45; }, hoch: function () { return m.schritt2 === 'hoch' && m.st > 0.4; },
+                dreh: function () { return m.schritt2 === 'dreh' && m.drehK > 0.3; }, kippen: function () { return m.schritt2 === 'kippen' && m.st > 0.45; } }[stufe];
+            if (b) { spule(s, b, 15); }
+        } else if (art === 'abschleppen') {
+            m.automatik = true;
+            if (stufe === 'haken') { spule(s, function () { return m.zustand !== 'runter' || m.fz.z.seil > 110; }, 8); return; }
+            spule(s, function () { return m.zustand !== 'runter'; }, 10);
+            m.automatik = true;
+            spule(s, stufe === 'hub' ? function () { return m.heb > 0.55; } : function () { return m.zustand === 'zieht' && m.zt > 1.0; }, 10);
+        } else if (art === 'leiter') {
+            m.auto = { x: m.R.x, y: m.R.y };
+            spule(s, { rettung: function () { return m.zustand === 'springt' && m.zt > 0.45; }, runter: function () { return m.zustand === 'runter' && m.zt > 0.9; },
+                unten: function () { return m.zustand === 'aus' && m.zt > 0.8; } }[stufe] || function () { return true; }, 15);
+        } else if (art === 'pflaster') {
+            ART.pflaster.anwenden(s, m);
+            spule(s, function () { return m.schritt2 === 'wirkt' && m.wirkT > 0.5; }, 6);
+        } else if (art === 'suchen') {
+            jeder = loeseSofort(s, m);
+            spule(s, function () { return m.zustand === 'laeuft' && m.zt > 0.8; }, 20, jeder);
+        } else if (art === 'verkehr') {
+            ART.verkehr.freigeben(s, m, 0);
+            spule(s, function () { return m.autos.some(function (a) { return a.faehrt && Math.abs(a.x - s.w / 2) < 60; }); }, 6);
+        } else if (art === 'enten') {
+            jeder = loeseSofort(s, m);
+            spule(s, function () { return m.enten.filter(function (e) { return e.zustand !== 'warten'; }).length >= 3; }, 8, jeder);
+        } else if (art === 'loeschen') {
+            m.flammen[0].aus = true; m.flammen[0].st = 0; m.flammen[1].st = 0.4;
+            m.ziel = { x: m.flammen[1].x, y: m.flammen[1].y - 40, id: 99 };
+            spule(s, function () { return false; }, 0.8);
+        }
+    }
 
     function demoStufe2(s, m) {
         var art = m.def.art;

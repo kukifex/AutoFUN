@@ -8,6 +8,11 @@
    vehicle's own pixel grid (Q px per world unit), clipped to its silhouette (AF.fz.bild). Coverage is measured on a
    64 px wide copy every 0.25 s.
 
+   Paint lands on the paintwork only: a body mask per vehicle (drawn with two key colours, the changed pixels) plus the
+   fixed-colour body parts of FESTFARBEN (white ambulance / police, yellow tipper body ...), which get coloured masks.
+   The helicopter flies in, loses a rotor blade on landing and gets a new one in the workshop (instead of a wheel).
+
+   Vehicle order: &typ=<vehicle> (first one) or &folge=kranken,hubschrauber,... (in this order, used by the test).
    Demo switches (index.html?spiel=waschanlage&demo=<name>[&typ=<vehicle>]):
      dreckig   vehicle standing, all dirty           schaum   foam half done, sponge in the hand
      nass      rinsed, dripping, dryer in the hand   trocken  dry, polishing with sparkles
@@ -41,11 +46,12 @@
     var STICKER = ['stern', 'herz', 'flamme', 'blitz', 'sonne', 'streifen', 'blume', 'eins'];
     var WERKZEUG_WASCH = 6;      // tools 0..5 belong to the wash bay, 6..9 to the workshop
 
-    // vehicles that can come in (kranken / hubschrauber are left out: no paintable body / no wheels)
+    // vehicles that can come in (every kind with wheels or a rotor)
     var KUNDEN = [
         { typ: 'feuerwehr' }, { typ: 'polizei' }, { typ: 'bagger' }, { typ: 'kipper' }, { typ: 'traktor' },
         { typ: 'muell' }, { typ: 'betonmischer' }, { typ: 'auto', form: 0 }, { typ: 'auto', form: 1 }, { typ: 'auto', form: 2 },
-        { typ: 'bus' }, { typ: 'abschlepp' }, { typ: 'radlader' }, { typ: 'leiter' }
+        { typ: 'bus' }, { typ: 'abschlepp' }, { typ: 'radlader' }, { typ: 'leiter' }, { typ: 'kranken' },
+        { typ: 'hubschrauber', art: 'polizei' }, { typ: 'hubschrauber', art: 'rettung' }
     ];
     // wheels in vehicle units (x, y, r, rim colour) - matches fahrzeuge.js
     var RAEDER = {
@@ -53,14 +59,21 @@
         polizei: [[108, -32, 32], [-108, -32, 32]], bagger: [[-122, -37, 28, '#8d99ae'], [122, -37, 28, '#8d99ae']],
         kipper: [[175, -38, 38], [-95, -38, 38], [-170, -38, 38]], abschlepp: [[165, -38, 38], [-140, -38, 38]],
         radlader: [[120, -56, 56, '#ffd166'], [-120, -56, 56, '#ffd166']], betonmischer: [[180, -38, 38], [-110, -38, 38], [-180, -38, 38]],
-        muell: [[180, -38, 38], [-130, -38, 38]], bus: [[180, -36, 36], [-170, -36, 36]],
+        muell: [[180, -38, 38], [-130, -38, 38]], bus: [[180, -36, 36], [-170, -36, 36]], kranken: [[140, -34, 34], [-125, -34, 34]],
         traktor: [[-60, -74, 74, '#ffd166'], [110, -42, 42, '#ffd166']]
     };
     function raeder(f) {
         if (f.typ === 'auto') { var a = f.z.form === 2 ? 110 : 100; return [[a, -30, 30], [-a, -30, 30]]; }
         return RAEDER[f.typ] || [];
     }
-    var BLAULICHT = { feuerwehr: 'feuerwehr', leiter: 'feuerwehr', polizei: 'polizei' };
+    // body parts in fixed colours that the spray can paints too (the rest of the body follows z.farbe):
+    // 'voll' = takes the chosen colour, 'hell' = a light shade of it (white parts of two-tone vehicles)
+    var FESTFARBEN = {
+        kranken: [['#ffffff', 'voll']], polizei: [['#f1f5f9', 'hell']], hubschrauber: [['#f1f5f9', 'hell'], ['#ffffff', 'hell']],
+        kipper: [['#ffc300', 'voll']], bagger: [['#ffc300', 'voll']]
+    };
+    var ROTOR = { x: 10, y: -176, r: 34 };     // helicopter: missing rotor blade instead of a wheel
+    var BLAULICHT = { feuerwehr: 'feuerwehr', leiter: 'feuerwehr', polizei: 'polizei', kranken: 'kranken', hubschrauber: 'polizei' };
     var HUPE = { auto: 'auto', bus: 'bus', traktor: 'bagger', bagger: 'bagger', radlader: 'bagger' };
     var MOTOR = { auto: 'auto', bus: 'bus', traktor: 'traktor', bagger: 'bagger', radlader: 'bagger', polizei: 'auto' };
 
@@ -70,15 +83,16 @@
 
     function neuesFz(s, wunsch) {
         var d = wunsch || AF.wahl(KUNDEN.filter(function (k) { return !s.fz || k.typ !== s.fz.typ; }));
-        var z = { fahrer: true, korb: true };
+        var z = { fahrer: true, korb: true, rotor: 0 };
         if (d.form != null) { z.form = d.form; }
+        if (d.art) { z.art = d.art; }
         if (d.typ === 'auto') { z.farbe = AF.wahl(AF.fz.AUTOFARBEN); }
         var m = AF.fz.mass[d.typ];
         var V = Math.min((s.w - 380) / (m.r - m.l), 450 / -m.o, 1.75);
-        var maskZ = { fahrer: true, korb: true, form: z.form };
+        var maskZ = { fahrer: true, korb: true, form: z.form, art: z.art, rotor: 0 };
         var b = AF.fz.bild(d.typ, V * Q, maskZ, 6);
         var W = b.canvas.width, H = b.canvas.height;
-        var f = { typ: d.typ, z: z, m: m, V: V, maske: b.canvas, gx: b.x, gy: b.y, W: W, H: H, X: 0, Y: BODEN };
+        var f = { typ: d.typ, z: z, m: m, V: V, maske: b.canvas, gx: b.x, gy: b.y, W: W, H: H, X: 0, Y: BODEN, maskZ: maskZ };
         // alpha of the silhouette for hit tests
         f.alpha = new Uint8Array(W * H);
         var daten = ctx(b.canvas).getImageData(0, 0, W, H).data, i;
@@ -94,18 +108,33 @@
         ['dick', 'fein', 'schaum', 'nass', 'glanz', 'lack', 'tmp'].forEach(function (n) { f[n] = leinwand(W, H); });
         f.leer = { dick: false, fein: false, schaum: true, nass: true, glanz: true, lack: true };
         f.schmutzig = {};             // layers that need clipping to the silhouette
+        lackMasken(f);
         maleDreck(f);
+        if (f.typ === 'hubschrauber') {   // no dirt on the rotor blades (one falls off on landing)
+            var rb = f.gy + (ROTOR.y + 16) * V * Q;
+            ctx(f.dick).clearRect(0, 0, W, rb); ctx(f.fein).clearRect(0, 0, W, rb);
+        }
         f.dickStart = Math.max(0.05, anteil(f, f.dick));
         f.feinStart = Math.max(0.05, anteil(f, f.fein));
         f.schaumSpitze = 0; f.nassSpitze = 0;
         f.wert = { dick: 1, fein: 1, schaum: 0, nass: 0, glanz: 0, lack: 0 };
         // missing wheels (1 or 2)
         var r = raeder(f), n = r.length > 2 && Math.random() < 0.5 ? 2 : 1, wahl = AF.mische(r.map(function (x, j) { return j; })).slice(0, n);
-        f.loecher = wahl.map(function (j) { return { x: r[j][0], y: r[j][1], r: r[j][2], felge: r[j][3], fertig: false, anim: -1 }; });
+        f.loecher = wahl.map(function (j) { return { x: r[j][0], y: r[j][1], r: r[j][2], felge: r[j][3], fertig: false, anim: -1, rolle: f.typ === 'bagger' }; });
+        if (f.typ === 'hubschrauber') { f.loecher = [{ x: ROTOR.x, y: ROTOR.y, r: ROTOR.r, fertig: false, anim: -1, rotor: true }]; }
+        // a missing wheel is a real gap: no dirt, foam or paint floats there
+        f.loecher.forEach(function (l) {
+            if (l.rotor || l.rolle) { return; }
+            [f.maske, f.dick, f.fein].forEach(function (cv) {
+                var c = ctx(cv); c.save(); c.globalCompositeOperation = 'destination-out';
+                c.beginPath(); c.arc(f.gx + l.x * V * Q, f.gy + l.y * V * Q, l.r * V * Q * 1.05, 0, TAU); c.fill(); c.restore();
+            });
+        });
+        f.lackFarbe = null; f.festLack = null;
         // funny things stuck on it
         f.extras = [];
         for (i = 0; i < 4; i++) { var pt = zufallsPunkt(f, 0.15, 0.85); if (pt) { f.extras.push({ art: 'blatt', x: pt.x, y: pt.y, dreh: AF.zz(0, TAU), farbe: AF.wahl(['#6cc551', '#f4a261', '#e9c46a', '#e76f51']) }); } }
-        var dach = dachPunkt(f, AF.zz(0.25, 0.6));
+        var dach = dachPunkt(f, AF.zz(0.25, 0.6), f.typ === 'hubschrauber' ? Math.ceil(f.gy + (ROTOR.y + 14) * V * Q) : 0);
         if (dach) { f.extras.push({ art: s.lustig % 2 ? 'nest' : 'socke', x: dach.x, y: dach.y, dreh: s.lustig % 2 ? 0 : AF.zz(-0.4, 0.4) }); }
         s.lustig = (s.lustig || 0) + 1;
         f.sticker = [];
@@ -115,14 +144,84 @@
         s.letzteStufe = -1;
         return f;
     }
-    // world <-> layer pixels
+    // paintable body: drawn once with two key colours, the pixels that change are the paintwork (no glass, no tyres,
+    // no outline); plus the fixed-colour body parts of FESTFARBEN. Built at twice the layer resolution (Q2).
+    var Q2 = Q * 2;
+    function lackMasken(f) {
+        function bildMit(farbe) { var z = {}; for (var k in f.maskZ) { z[k] = f.maskZ[k]; } z.farbe = farbe; return AF.fz.bild(f.typ, f.V * Q2, z, 12); }
+        var a = bildMit('#ff00ff'), b = bildMit('#00ff00');
+        var W2 = a.canvas.width, H2 = a.canvas.height;
+        var da = ctx(a.canvas).getImageData(0, 0, W2, H2).data, db = ctx(b.canvas).getImageData(0, 0, W2, H2).data;
+        var fest = (FESTFARBEN[f.typ] || []).map(function (e) { var h = e[0].replace('#', ''); return { r: parseInt(h.substr(0, 2), 16), g: parseInt(h.substr(2, 2), 16), b: parseInt(h.substr(4, 2), 16), art: e[1] }; });
+        var koerper = leinwand(W2, H2), voll = leinwand(W2, H2), hell = leinwand(W2, H2);
+        var ik = ctx(koerper).createImageData(W2, H2), iv = ctx(voll).createImageData(W2, H2), ih = ctx(hell).createImageData(W2, H2);
+        var nDiff = 0, nFest = 0, i, j;
+        for (i = 0; i < W2 * H2; i++) {
+            var o = i * 4;
+            if (da[o + 3] < 200) { continue; }
+            var diff = Math.abs(da[o] - db[o]) + Math.abs(da[o + 1] - db[o + 1]) + Math.abs(da[o + 2] - db[o + 2]);
+            var ziel = null;
+            if (diff > 60) { ziel = ik; nDiff++; }
+            else {
+                for (j = 0; j < fest.length; j++) {
+                    var e = fest[j];
+                    if (Math.abs(da[o] - e.r) + Math.abs(da[o + 1] - e.g) + Math.abs(da[o + 2] - e.b) < 14) { ziel = e.art === 'voll' ? iv : ih; nFest++; break; }
+                }
+            }
+            if (ziel) {
+                ziel.data[o] = ziel.data[o + 1] = ziel.data[o + 2] = 255; ziel.data[o + 3] = 255;
+                if (ziel !== ik) { ik.data[o] = ik.data[o + 1] = ik.data[o + 2] = 255; ik.data[o + 3] = 255; }
+            }
+        }
+        ctx(koerper).putImageData(ik, 0, 0); ctx(voll).putImageData(iv, 0, 0); ctx(hell).putImageData(ih, 0, 0);
+        f.hatFarbe = nDiff > 200;            // z.farbe changes something visible
+        f.festVoll = voll; f.festHell = hell; f.hatFest = nFest > 200; f.W2 = W2; f.H2 = H2;
+        // the same body mask at layer resolution (clip for the spray layer, sticker test, coverage)
+        f.koerper = leinwand(f.W, f.H);
+        ctx(f.koerper).drawImage(koerper, 0, 0, W2 / 2, H2 / 2);
+        var kd = ctx(f.koerper).getImageData(0, 0, f.W, f.H).data;
+        f.koerperAlpha = new Uint8Array(f.W * f.H);
+        for (i = 0; i < f.W * f.H; i++) { f.koerperAlpha[i] = kd[i * 4 + 3]; }
+        var kw = 64, kh = Math.max(8, Math.round(64 * f.H / f.W)), kc = leinwand(kw, kh), kx = kc.getContext('2d', { willReadFrequently: true });
+        kx.drawImage(f.koerper, 0, 0, kw, kh);
+        var sd = kx.getImageData(0, 0, kw, kh).data, km = new Uint8Array(kw * kh), kn = 0;
+        for (i = 0; i < kw * kh; i++) { if (sd[i * 4 + 3] > 100) { km[i] = 1; kn++; } }
+        f.kleinKoerper = { cv: kc, c: kx, w: kw, h: kh, maske: km, anzahl: Math.max(1, kn) };
+    }
+    // a mask filled with a colour (for the fixed-colour parts after painting)
+    function eingefaerbt(maske, farbe) {
+        var cv = leinwand(maske.width, maske.height), c = ctx(cv);
+        c.drawImage(maske, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = farbe; c.fillRect(0, 0, cv.width, cv.height);
+        return cv;
+    }
+    // world <-> layer pixels; yB = ground line of the vehicle right now (lift, bounce, flight)
+    function yB(s) { return s.fz.Y + s.lift + s.wipp + s.flug; }
     function lx(s, wx) { return s.fz.gx + (wx - s.fz.X) * Q; }
-    function ly(s, wy) { return s.fz.gy + (wy - (s.fz.Y + s.lift + s.wipp)) * Q; }
+    function ly(s, wy) { return s.fz.gy + (wy - yB(s)) * Q; }
     function aufFz(s, wx, wy) {
         var f = s.fz; if (!f) { return false; }
         var x = Math.round(lx(s, wx)), y = Math.round(ly(s, wy));
         if (x < 0 || y < 0 || x >= f.W || y >= f.H) { return false; }
         return f.alpha[y * f.W + x] > 60;
+    }
+    function aufKoerper(s, wx, wy) {
+        var f = s.fz; if (!f) { return false; }
+        var x = Math.round(lx(s, wx)), y = Math.round(ly(s, wy));
+        if (x < 0 || y < 0 || x >= f.W || y >= f.H) { return false; }
+        return f.koerperAlpha[y * f.W + x] > 60;
+    }
+    // a sticker sticks on the paintwork and stays inside the outline (centre on the body, its edge on the vehicle)
+    function stickerPasst(s, wx, wy) {
+        if (!aufKoerper(s, wx, wy)) { return false; }
+        var r = 22;
+        return aufFz(s, wx - r, wy) && aufFz(s, wx + r, wy) && aufFz(s, wx, wy - r) && aufFz(s, wx, wy + r);
+    }
+    function koerperPunkt(f) {
+        for (var k = 0; k < 200; k++) {
+            var x = Math.floor(Math.random() * f.W), y = Math.floor(f.H * AF.zz(0.15, 0.85));
+            if (f.koerperAlpha[y * f.W + x] > 200) { return { x: (x - f.gx) / (f.V * Q), y: (y - f.gy) / (f.V * Q), px: x, py: y }; }
+        }
+        return zufallsPunkt(f, 0.25, 0.7);
     }
     // random point on the silhouette, in vehicle units; yA..yB = band of the height (0 top .. 1 bottom)
     function zufallsPunkt(f, yA, yB) {
@@ -132,13 +231,13 @@
         }
         return null;
     }
-    function dachPunkt(f, anteilX) {
+    function dachPunkt(f, anteilX, abY) {
         var x = Math.floor(f.W * anteilX), y;
-        for (y = 0; y < f.H; y++) { if (f.alpha[y * f.W + x] > 200) { return { x: (x - f.gx) / (f.V * Q), y: (y - f.gy) / (f.V * Q) + 4 / f.V }; } }
+        for (y = abY || 0; y < f.H; y++) { if (f.alpha[y * f.W + x] > 200) { return { x: (x - f.gx) / (f.V * Q), y: (y - f.gy) / (f.V * Q) + 4 / f.V }; } }
         return null;
     }
     function clipMaske(f, cv) {
-        var c = ctx(cv); c.save(); c.globalCompositeOperation = 'destination-in'; c.drawImage(f.maske, 0, 0); c.restore();
+        var c = ctx(cv); c.save(); c.globalCompositeOperation = 'destination-in'; c.drawImage(cv === f.lack ? f.koerper : f.maske, 0, 0); c.restore();
     }
     function maleDreck(f) {
         var c = ctx(f.dick), W = f.W, H = f.H, basis = W / 20, i, k;
@@ -162,7 +261,7 @@
         clipMaske(f, f.fein);
     }
     function anteil(f, cv) {
-        var k = f.klein; k.c.clearRect(0, 0, k.w, k.h); k.c.drawImage(cv, 0, 0, k.w, k.h);
+        var k = cv === f.lack ? f.kleinKoerper : f.klein; k.c.clearRect(0, 0, k.w, k.h); k.c.drawImage(cv, 0, 0, k.w, k.h);
         var d = k.c.getImageData(0, 0, k.w, k.h).data, n = 0;
         for (var i = 0; i < k.maske.length; i++) { if (k.maske[i] && d[i * 4 + 3] > 40) { n++; } }
         return n / k.anzahl;
@@ -368,7 +467,7 @@
 
     // ---------------------------------------------------------------- stages
     function naechste(s) { for (var i = 0; i < STUFEN.length; i++) { if (!s.fertig[i]) { return i; } } return STUFEN.length - 1; }
-    function fzMitte(s) { var f = s.fz; return { x: f.X + (f.m.l + f.m.r) / 2 * f.V, y: f.Y + s.lift + f.m.o * f.V / 2 }; }
+    function fzMitte(s) { var f = s.fz; return { x: f.X + (f.m.l + f.m.r) / 2 * f.V, y: yB(s) + f.m.o * f.V / 2 }; }
     function erledigt(s, i, still) {
         if (s.fertig[i]) { return; }
         s.fertig[i] = true;
@@ -397,8 +496,8 @@
         if (n > 4) { leeren(f, 'nass'); erledigt(s, 4, true); }
         if (n > 5) { s.glaenzt = true; erledigt(s, 5, true); }
         if (n > 6) { f.loecher.forEach(function (l) { l.fertig = true; }); erledigt(s, 6, true); }
-        if (n > 7) { f.z.farbe = AF.wahl(FARBEN)[0]; erledigt(s, 7, true); }
-        if (n > 8) { ['stern', 'blitz', 'herz'].forEach(function (a) { var p = zufallsPunkt(f, 0.25, 0.7); if (p) { f.sticker.push({ art: a, x: p.x, y: p.y, dreh: AF.zz(-0.3, 0.3), t0: -9 }); } }); erledigt(s, 8, true); }
+        if (n > 7) { faerben(f, AF.wahl(FARBEN)[0]); erledigt(s, 7, true); }
+        if (n > 8) { ['stern', 'blitz', 'herz'].forEach(function (a) { var p = koerperPunkt(f); if (p) { f.sticker.push({ art: a, x: p.x, y: p.y, dreh: AF.zz(-0.3, 0.3), t0: -9 }); } }); erledigt(s, 8, true); }
         f.extras = f.extras.filter(function (e) { return n < 1 || e.art !== 'blatt'; });
     }
     function pruefe(s) {
@@ -420,9 +519,19 @@
         if (f.schmutzig.lack) { f.schmutzig.lack = false; v = f.wert.lack = anteil(f, f.lack);
             if (v >= 0.55 && !s.lackWisch) { lackFertig(s); } }
     }
+    // the new colour: z.farbe for the parts that follow it, coloured masks for the fixed-colour parts
+    function faerben(f, farbe) {
+        f.lackFarbe = farbe;
+        if (f.hatFarbe) { f.z.farbe = farbe; }
+        if (f.hatFest) {
+            var cv = leinwand(f.W2, f.H2), c = ctx(cv);
+            c.drawImage(eingefaerbt(f.festVoll, farbe), 0, 0); c.drawImage(eingefaerbt(f.festHell, M.ton(farbe, 0.55)), 0, 0);
+            f.festLack = cv;
+        }
+    }
     function lackFertig(s) {
         var f = s.fz;
-        f.z.farbe = FARBEN[s.farbeWahl][0];
+        faerben(f, FARBEN[s.farbeWahl][0]);
         s.lackWisch = 0.6;            // the spray layer fades out, the clean new colour shows
         var mi = fzMitte(s);
         s.fx.spritz('stern', mi.x, mi.y, 14, { streu: 420 });
@@ -481,7 +590,7 @@
             if (AF.abst(p.x, p.y, wx, wy) < r + 20) { wegfliegen(s, e, wx, wy); }
         });
     }
-    function extraWelt(s, e) { var f = s.fz; return { x: f.X + e.x * f.V, y: f.Y + s.lift + s.wipp + e.y * f.V }; }
+    function extraWelt(s, e) { var f = s.fz; return { x: f.X + e.x * f.V, y: yB(s) + e.y * f.V }; }
     function wegfliegen(s, e, wx, wy) {
         var p = extraWelt(s, e);
         e.weg = { x: p.x, y: p.y, vx: (p.x - wx) * 4 + AF.zz(-150, 150), vy: AF.zz(-520, -320), t: 0, vd: AF.zz(-8, 8) };
@@ -516,18 +625,34 @@
 
     // ---------------------------------------------------------------- driving
     function reinFahren(s, wunsch) {
+        if (!wunsch && s.folge && s.folge.length) { var naechsterTyp = s.folge.shift(); wunsch = AF.wahl(KUNDEN.filter(function (k) { return k.typ === naechsterTyp; })) || null; }
         var f = neuesFz(s, wunsch);
         f.X = -f.m.r * f.V - 120;
-        s.fahrt = 'rein'; s.fahrtT = 0; s.startX = f.X;
+        s.fahrt = 'rein'; s.fahrtT = 0; s.startX = f.X; s.flug = 0; s.rotorDreh = 0;
         stopMotor(s);
-        s.motor = AF.ton.schleife('motor', { art: MOTOR[f.typ] || 'lkw', gas: 0.6, laut: 0.8 });
+        if (f.typ === 'hubschrauber') {
+            s.flug = -520; s.rotorDreh = 30;
+            s.motor = AF.ton.schleife('hubschrauber', { laut: 0.9 }); s.motor.setze('tempo', 1);
+        } else {
+            s.motor = AF.ton.schleife('motor', { art: MOTOR[f.typ] || 'lkw', gas: 0.6, laut: 0.8 });
+        }
     }
     function stopMotor(s) { if (s.motor) { s.motor.stop(0.4); s.motor = null; } if (s.sirene) { s.sirene.stop(0.3); s.sirene = null; } }
     function angekommen(s) {
+        var f = s.fz;
         s.fahrt = 'steht';
         stopMotor(s);
-        AF.ton.spiel('quietsch');
-        AF.stimme.sag(AF.wahl(['Puh, ist der dreckig!', 'Oh je, so viel Matsch!', 'Igitt, ganz schmutzig!']) + ' Nimm den Schlauch!', { vorrang: true });
+        var text = AF.wahl(['Puh, ist der dreckig!', 'Oh je, so viel Matsch!', 'Igitt, ganz schmutzig!']) + ' Nimm den Schlauch!';
+        if (f.typ === 'hubschrauber') {
+            // hard landing: one rotor blade drops off and bounces away
+            AF.ton.spiel('klong'); AF.ton.spiel('boing');
+            var nabe = { x: f.X + ROTOR.x * f.V, y: yB(s) + ROTOR.y * f.V };
+            s.fallTeil = { x: nabe.x, y: nabe.y, vx: AF.zz(260, 380), vy: -380, dreh: 0, vd: 7, t: 0 };
+            text = 'Rumms! Oje, ein Rotorblatt ist abgefallen! Und so dreckig! Nimm den Schlauch!';
+        } else {
+            AF.ton.spiel('quietsch');
+        }
+        AF.stimme.sag(text, { vorrang: true });
         s.werkzeug = 0; s.knopfT[0] = s.t; s.ruhe = 0; s.hinweisT = s.t;
     }
     function losFahren(s) {
@@ -538,7 +663,10 @@
         erledigt(s, 9, true); s.stern[9] = s.t;
         f.z.scheinwerfer = true;
         var hup = function () { if (!s.aus && s.fz === f) { AF.ton.spiel('hupe', { art: HUPE[f.typ] || 'lkw', doppelt: true }); } };
-        if (BLAULICHT[f.typ]) { f.z.licht = 0; s.sirene = AF.ton.schleife('sirene', { art: BLAULICHT[f.typ] }); setTimeout(hup, 300); }
+        if (f.typ === 'hubschrauber') {
+            f.z.licht = 0; s.rotorDreh = 30;
+            s.motor = AF.ton.schleife('hubschrauber', { laut: 0.9 }); s.motor.setze('tempo', 1);
+        } else if (BLAULICHT[f.typ]) { f.z.licht = 0; s.sirene = AF.ton.schleife('sirene', { art: BLAULICHT[f.typ] }); setTimeout(hup, 300); }
         else { hup(); }
         AF.feier({ x: s.cx, y: 380 });
         setTimeout(function () { if (!s.aus) { AF.stimme.sag('Tschüss! Gute Fahrt!'); } }, 1700);
@@ -550,19 +678,20 @@
         kachel: { platz: 3, farbe: '#3ec7e0', male: kachelMalen },
         start: function (s) {
             s.fx = AF.fx.neu();
-            s.lift = 0; s.wipp = 0; s.ortMisch = 0; s.ort = 'wasch';
+            s.lift = 0; s.wipp = 0; s.flug = 0; s.ortMisch = 0; s.ort = 'wasch';
             s.knopfT = {}; s.stern = {}; s.voegel = []; s.ruhe = 0; s.hinweisT = 0;
             s.farbeWahl = AF.ganz(0, 7); s.stickerWahl = 0;
             s.aktiv = null; s.loop = null; s.pruefT = 0; s.tropfT = 0; s.buersteDreh = 0;
             layout(s);
-            var t = AF.param('typ', '');
-            reinFahren(s, t ? KUNDEN.filter(function (k) { return k.typ === t; })[0] : null);
+            // ?typ=<vehicle> = always this one first; ?folge=a,b,c = these in order (tests), then random
+            s.folge = AF.param('folge', AF.param('typ', '')).split(',').filter(function (x) { return !!x; });
+            reinFahren(s);
         },
         groesse: function (s) { layout(s); if (s.fz && s.fahrt === 'steht') { s.fz.X = zielX(s); } },
         ende: function (s) { stopLoop(s); stopMotor(s); },
         demo: function (s, name) {
             var f = s.fz;
-            stopMotor(s); f.X = zielX(s); s.fahrt = 'steht';
+            stopMotor(s); f.X = zielX(s); s.fahrt = 'steht'; s.flug = 0; s.wipp = 0; s.rotorDreh = 0;
             var mi = fzMitte(s), m = { x: mi.x + 40, y: mi.y + 20 };
             if (name === 'schaum') {
                 fertigBis(s, 1);
@@ -593,25 +722,40 @@
             if (Math.abs(liftVor - s.lift) > 0.3 && !s.hydraulik) { s.hydraulik = AF.ton.schleife('hydraulik'); s.hydraulik.setze('wert', 0.7); }
             if (Math.abs(liftVor - s.lift) <= 0.3 && s.hydraulik) { s.hydraulik.stop(0.2); s.hydraulik = null; }
             // driving
+            var heli = f && f.typ === 'hubschrauber';
+            if (heli) {                      // rotor: spins while flying, runs down after landing / repair
+                if (s.fahrt === 'steht') { s.rotorDreh = AF.hin(s.rotorDreh, 0, dt, 1.6); if (s.rotorDreh < 0.4) { s.rotorDreh = 0; f.z.rotor = AF.hin(f.z.rotor % Math.PI, 0, dt, 4); } }
+                f.z.rotor = (f.z.rotor || 0) + s.rotorDreh * dt;
+            }
             if (s.fahrt === 'rein') {
                 s.fahrtT += dt;
-                var k = AF.klemm(s.fahrtT / 2.6, 0, 1), alt = f.X;
-                f.X = AF.misch(s.startX, zielX(s), AF.ease.raus(k));
-                f.z.rad = (f.z.rad || 0) + (f.X - alt) / (34 * f.V);
-                s.wipp = Math.sin(s.t * 18) * 2.5 * (1 - k);
-                if (s.motor) { s.motor.setze('gas', 0.7 * (1 - k)); }
-                if (Math.random() < dt * 8 * (1 - k)) { s.fx.spritz('erde', f.X + f.m.l * f.V, f.Y - 10, 1, { vx: -200, vy: -260, streu: 80 }); }
-                if (k >= 1) { s.wipp = 0; angekommen(s); }
+                var dauer = heli ? 3.4 : 2.6;
+                var k = AF.klemm(s.fahrtT / dauer, 0, 1), alt = f.X;
+                f.X = AF.misch(s.startX, zielX(s), AF.ease.raus(Math.min(1, k * (heli ? 1.25 : 1))));
+                if (heli) {
+                    s.flug = -520 * (1 - AF.ease.sanft(k)); s.wipp = Math.sin(s.t * 3) * 6 * (1 - k);
+                    if (k > 0.75 && Math.random() < dt * 30) { s.fx.spritz('staub', f.X + AF.zz(f.m.l, f.m.r) * f.V, f.Y - 6, 1, { vx: AF.zz(-300, 300), vy: -40, streu: 60 }); }
+                } else {
+                    f.z.rad = (f.z.rad || 0) + (f.X - alt) / (34 * f.V);
+                    s.wipp = Math.sin(s.t * 18) * 2.5 * (1 - k);
+                    if (s.motor) { s.motor.setze('gas', 0.7 * (1 - k)); }
+                    if (Math.random() < dt * 8 * (1 - k)) { s.fx.spritz('erde', f.X + f.m.l * f.V, f.Y - 10, 1, { vx: -200, vy: -260, streu: 80 }); }
+                }
+                if (k >= 1) { s.wipp = 0; s.flug = 0; angekommen(s); }
             } else if (s.fahrt === 'raus') {
                 s.fahrtT += dt;
                 if (f.z.licht != null) { f.z.licht = s.t; }
-                if (Math.abs(s.lift) < 3 && s.fahrtT > 0.8) {
+                if (heli && Math.abs(s.lift) < 3 && s.fahrtT > 1.0) {
+                    s.v = Math.min(900, (s.v || 0) + 500 * dt);
+                    s.flug -= s.v * dt * 0.7; f.X += s.v * dt * 0.6;
+                    if (s.flug < -1100) { reinFahren(s); }
+                } else if (!heli && Math.abs(s.lift) < 3 && s.fahrtT > 0.8) {
                     if (!s.motor) { s.motor = AF.ton.schleife('motor', { art: MOTOR[f.typ] || 'lkw', gas: 0.9, laut: 0.8 }); }
                     s.v = Math.min(1100, s.v + 700 * dt);
                     f.X += s.v * dt; f.z.rad = (f.z.rad || 0) + s.v * dt / (34 * f.V);
                     if (Math.random() < dt * 10) { s.fx.spritz('rauch', f.X + f.m.l * f.V, f.Y - 40, 1, { vx: -100, vy: -40, streu: 30, r: 0.6 }); }
                 }
-                if (f.X + f.m.l * f.V > s.w + 80) { reinFahren(s); }
+                if (s.fz === f && f.X + f.m.l * f.V > s.w + 80) { reinFahren(s); }
             }
             // active tool: continuous stamping at the finger + smoothed speed for the loops
             var a = s.aktiv;
@@ -642,7 +786,7 @@
                 s.lackFill.t += dt;
                 var kk = AF.klemm(s.lackFill.t / 0.6, 0, 1), lc = ctx(f.lack);
                 lc.fillStyle = FARBEN[s.farbeWahl][0]; lc.fillRect(0, 0, f.W * kk, f.H); clipMaske(f, f.lack); f.leer.lack = false;
-                if (Math.random() < 0.6) { s.fx.spritz('staub', f.X + (f.m.l + (f.m.r - f.m.l) * kk) * f.V, f.Y + s.lift + f.m.o * f.V * AF.zz(0.2, 0.8), 2, { farbe: FARBEN[s.farbeWahl][0], streu: 70, r: 0.5 }); }
+                if (Math.random() < 0.6) { s.fx.spritz('staub', f.X + (f.m.l + (f.m.r - f.m.l) * kk) * f.V, yB(s) + f.m.o * f.V * AF.zz(0.2, 0.8), 2, { farbe: FARBEN[s.farbeWahl][0], streu: 70, r: 0.5 }); }
                 if (kk >= 1) { s.lackFill = null; lackFertig(s); }
             }
             if (s.lackWisch > 0) { s.lackWisch -= dt; if (s.lackWisch <= 0) { s.lackWisch = 0; leeren(f, 'lack'); f.wert.lack = 0; } }
@@ -654,24 +798,32 @@
                     l.anim += dt / 1.6;
                     if (vor < 0.55 && l.anim >= 0.55) { AF.ton.spiel('schrauber'); }
                     if (vor < 0.8 && l.anim >= 0.8) { AF.ton.spiel('ratsche'); }
+                    if (l.rotor && vor < 0.55 && l.anim >= 0.55) { s.rotorDreh = 26; }      // test spin of the new blade
                     if (l.anim >= 1) {
                         l.fertig = true; AF.ton.spiel('boing');
-                        var p = { x: f.X + l.x * f.V, y: f.Y + s.lift + l.y * f.V };
+                        var p = { x: f.X + l.x * f.V, y: yB(s) + l.y * f.V };
                         s.fx.spritz('stern', p.x, p.y, 10, { streu: 300 });
                         if (f.loecher.every(function (q) { return q.fertig; })) { erledigt(s, 6); } else { AF.stimme.sag('Noch ein Rad!'); }
                     }
                 });
             }
+            // the rotor blade that fell off at the landing
+            if (s.fallTeil) {
+                var ft = s.fallTeil;
+                ft.t += dt; ft.vy += 1300 * dt; ft.x += ft.vx * dt; ft.y += ft.vy * dt; ft.dreh += ft.vd * dt;
+                if (ft.y > BODEN - 8 && ft.vy > 0) { ft.y = BODEN - 8; ft.vy *= -0.45; ft.vd *= 0.6; if (Math.abs(ft.vy) > 60) { AF.ton.spiel('klong'); } }
+                if (ft.x > s.w + 300 || ft.t > 4) { s.fallTeil = null; }
+            }
             // gleam, drips, dirt crumbs, flying things
             if (s.glaenzt && f && s.fahrt === 'steht' && Math.random() < dt * 3) {
-                var gp = zufallsPunkt(f, 0, 1); if (gp) { s.fx.spritz('glitzer', f.X + gp.x * f.V, f.Y + s.lift + gp.y * f.V, 1, { streu: 10 }); }
+                var gp = zufallsPunkt(f, 0, 1); if (gp) { s.fx.spritz('glitzer', f.X + gp.x * f.V, yB(s) + gp.y * f.V, 1, { streu: 10 }); }
             }
             if (s.glaenzt && s.t - (s.glanzT || 0) > 6) { s.glanzT = s.t; }
             s.tropfT += dt;
             if (f && s.tropfT > 0.12 && (f.wert.nass > 0.15 || (s.aktiv && s.werkzeug === 3))) {
                 s.tropfT = 0;
                 var unten = zufallsPunkt(f, 0.8, 1);
-                if (unten) { s.fx.spritz('tropfen', f.X + unten.x * f.V, f.Y + s.lift + unten.y * f.V, 1, { vy: 60, streu: 10 }); }
+                if (unten) { s.fx.spritz('tropfen', f.X + unten.x * f.V, yB(s) + unten.y * f.V, 1, { vy: 60, streu: 10 }); }
             }
             if (f) {
                 f.extras.forEach(function (e) {
@@ -730,15 +882,15 @@
             }
             var id = s.werkzeug >= 0 ? STUFEN[s.werkzeug].id : '';
             if (id === 'reifen') {
-                var loch = f.loecher.filter(function (l) { return !l.fertig && l.anim < 0 && AF.abst(p.x, p.y, f.X + l.x * f.V, f.Y + s.lift + l.y * f.V) < l.r * f.V + 50; })[0];
+                var loch = f.loecher.filter(function (l) { return !l.fertig && l.anim < 0 && AF.abst(p.x, p.y, f.X + l.x * f.V, yB(s) + l.y * f.V) < l.r * f.V + 50; })[0];
                 if (loch) { loch.anim = 0; AF.ton.spiel('whoosh'); }
                 else if (aufFz(s, p.x, p.y)) { AF.ton.spiel('klong'); }
                 else { AF.ton.spiel('tipp'); }
                 return;
             }
             if (id === 'sticker') {
-                if (aufFz(s, p.x, p.y) && f.sticker.length < 30) {
-                    f.sticker.push({ art: STICKER[s.stickerWahl], x: (p.x - f.X) / f.V, y: (p.y - f.Y - s.lift) / f.V, dreh: AF.zz(-0.35, 0.35), t0: s.t });
+                if (stickerPasst(s, p.x, p.y) && f.sticker.length < 30) {
+                    f.sticker.push({ art: STICKER[s.stickerWahl], x: (p.x - f.X) / f.V, y: (p.y - yB(s)) / f.V, dreh: AF.zz(-0.35, 0.35), t0: s.t });
                     AF.ton.spiel('pop'); AF.ton.spiel('schnapp');
                     s.fx.spritz('stern', p.x, p.y, 6, { streu: 200, r: 0.6 });
                     if (f.sticker.length >= 3 && !s.fertig[8]) { erledigt(s, 8); }
@@ -790,7 +942,7 @@
             c.restore();
         }
         if (!f) { return; }
-        var X = f.X, Y = f.Y + s.lift + s.wipp, V = f.V;
+        var X = f.X, Y = yB(s), V = f.V;
         // lift in the workshop
         if (s.ortMisch > 0.01) {
             c.save(); c.globalAlpha = s.ortMisch;
@@ -803,19 +955,57 @@
             c.restore();
         }
         // shadow + vehicle
-        M.schatten(c, X + (f.m.l + f.m.r) / 2 * V, f.Y + 4, (f.m.r - f.m.l) * V * 0.48, 0.22 + s.lift / 800);
-        AF.fz.male(c, f.typ, X, Y, V, f.z);
-        // missing wheels: empty dark wheel well with the hub
+        M.schatten(c, X + (f.m.l + f.m.r) / 2 * V, f.Y + 4, (f.m.r - f.m.l) * V * 0.48 * (1 + s.flug / 1600), Math.max(0.05, 0.22 + s.lift / 800 + s.flug / 3000));
+        // helicopter without its blade: draw it with the rotor band cut out, then the bare hub
+        // ... and a missing wheel is cut out, so the wall behind shows through the empty wheel arch
+        var rotorWeg = f.typ === 'hubschrauber' && s.fahrt !== 'rein' && f.loecher.some(function (l) { return l.rotor && !l.fertig && l.anim < 0.55; });
+        var radWeg = f.loecher.filter(function (l) { return !l.rotor && !l.rolle && !l.fertig && l.anim < 0.66; });
+        if (rotorWeg || radWeg.length) {
+            c.save(); c.beginPath(); c.rect(-10, -10, w + 20, AF.H + 20);
+            if (rotorWeg) { c.rect(X - 230 * V, Y + (ROTOR.y - 12) * V, 470 * V, 20 * V); }
+            radWeg.forEach(function (l) { c.moveTo(X + l.x * V + l.r * V * 1.03, Y + l.y * V); c.arc(X + l.x * V, Y + l.y * V, l.r * V * 1.03, 0, TAU); });
+            c.clip('evenodd');
+            AF.fz.male(c, f.typ, X, Y, V, f.z);
+            c.restore();
+            if (rotorWeg) {
+                M.box(c, X + 2 * V, Y + (ROTOR.y + 4) * V, 16 * V, 10 * V, 3, '#555b6e', 4);
+                M.kreis(c, X + ROTOR.x * V, Y + ROTOR.y * V, 9 * V, '#868e96', 3);
+            }
+            radWeg.forEach(function (l) {                    // the bare axle with its wheel bolts
+                var ax = X + l.x * V, ay = Y + l.y * V, ar = l.r * V;
+                c.beginPath(); c.arc(ax, ay, ar * 1.03, 0, TAU); c.lineWidth = 4; c.setLineDash([10, 8]); c.strokeStyle = 'rgba(43,45,66,.55)'; c.stroke(); c.setLineDash([]);
+                M.kreis(c, ax, ay, ar * 0.34, '#8d99ae', 4);
+                c.fillStyle = '#495057'; for (var b = 0; b < 5; b++) { var ba = b * TAU / 5; c.beginPath(); c.arc(ax + Math.cos(ba) * ar * 0.2, ay + Math.sin(ba) * ar * 0.2, ar * 0.05, 0, TAU); c.fill(); }
+            });
+        } else {
+            AF.fz.male(c, f.typ, X, Y, V, f.z);
+        }
+        // repainted fixed-colour parts (white of ambulance / police, yellow tipper body ...)
+        if (f.festLack) { c.drawImage(f.festLack, X - f.gx / Q, Y - f.gy / Q, f.W2 / Q2, f.H2 / Q2); }
+        // missing wheels: empty wheel well with the hub; digger: empty roller socket; helicopter: the blade comes back
         f.loecher.forEach(function (l) {
             if (l.fertig) { return; }
             var px = X + l.x * V, py = Y + l.y * V, r = l.r * V;
-            var sitzt = l.anim >= 0.5;
+            var sitzt = l.anim >= 0.5, ring = l.anim < 0 && (s.werkzeug === 6 || s.ortMisch > 0.5);
+            if (l.rotor) {
+                if (ring) { c.beginPath(); c.arc(px, py, r * (1.25 + 0.12 * Math.sin(t * 6)), 0, TAU); c.setLineDash([12, 10]); c.lineWidth = 6; c.strokeStyle = '#ffd23f'; c.stroke(); c.setLineDash([]); }
+                if (l.anim >= 0 && l.anim < 0.55) {         // a new blade flies in from the top right and lands on the hub
+                    var kb = AF.ease.raus(AF.klemm(l.anim / 0.5, 0, 1));
+                    var bx = AF.misch(w + 200, px, kb), by = AF.misch(60, py, kb);
+                    c.save(); c.translate(bx, by); c.rotate((1 - kb) * 5);
+                    M.box(c, -210 * V, -5 * V, 420 * V, 10 * V, 5 * V, '#343a40', 4);
+                    c.restore();
+                }
+                return;
+            }
             if (!sitzt) {
-                M.kreis(c, px, py, r * 1.06, '#23263a', 0);
-                M.kreis(c, px, py, r * 0.32, '#6c757d', 4);
-                c.fillStyle = '#adb5bd'; for (var b = 0; b < 5; b++) { var ba = b * TAU / 5; c.beginPath(); c.arc(px + Math.cos(ba) * r * 0.2, py + Math.sin(ba) * r * 0.2, r * 0.05, 0, TAU); c.fill(); }
-                if (l.anim < 0 && s.werkzeug === 6) {               // pulsing ring: tap here
-                    c.beginPath(); c.arc(px, py, r * (1.25 + 0.1 * Math.sin(t * 6)), 0, TAU); c.setLineDash([12, 10]); c.lineWidth = 6; c.strokeStyle = '#ffd23f'; c.stroke(); c.setLineDash([]);
+                if (l.rolle) {                                       // digger: bright empty socket on the dark track
+                    M.kreis(c, px, py, r * 1.08, '#ffd8a8', 4);
+                    M.kreis(c, px, py, r * 0.55, '#495057', 3);
+                    M.kreis(c, px, py, r * 0.2, '#adb5bd', 3);
+                }
+                if (ring) {                                          // pulsing ring: tap here
+                    c.beginPath(); c.arc(px, py, r * (1.25 + 0.1 * Math.sin(t * 6)) + 6, 0, TAU); c.setLineDash([12, 10]); c.lineWidth = 6; c.strokeStyle = '#ffd23f'; c.stroke(); c.setLineDash([]);
                 }
             }
             if (l.anim >= 0) {                                      // a new wheel rolls in and goes up onto the hub
@@ -825,6 +1015,11 @@
                 radMalen(c, rx, ry, r, -(rx - px) / r + (k > 0.5 ? (k - 0.5) * 30 : 0), l.felge);
             }
         });
+        if (s.fallTeil) {
+            c.save(); c.translate(s.fallTeil.x, s.fallTeil.y); c.rotate(s.fallTeil.dreh);
+            M.box(c, -190 * V, -5 * V, 380 * V, 10 * V, 5 * V, '#343a40', 4);
+            c.restore();
+        }
         // layers
         var lxW = X - f.gx / Q, lyW = Y - f.gy / Q, lw = f.W / Q, lh = f.H / Q;
         if (!f.leer.fein) { c.drawImage(f.fein, lxW, lyW, lw, lh); }
@@ -914,7 +1109,7 @@
     function hinweisZiel(s, n) {
         var f = s.fz;
         if (s.werkzeug !== n) { var k = s.knoepfe[n]; return { x: k.x, y: k.y }; }
-        if (n === 6) { var l = f.loecher.filter(function (q) { return !q.fertig && q.anim < 0; })[0]; if (l) { return { x: f.X + l.x * f.V, y: f.Y + s.lift + l.y * f.V }; } }
+        if (n === 6) { var l = f.loecher.filter(function (q) { return !q.fertig && q.anim < 0; })[0]; if (l) { return { x: f.X + l.x * f.V, y: yB(s) + l.y * f.V }; } }
         var mi = fzMitte(s);
         return { x: mi.x + Math.sin(s.t * 2) * (f.m.r - f.m.l) * f.V * 0.3, y: mi.y };
     }

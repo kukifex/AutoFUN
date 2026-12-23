@@ -8,6 +8,8 @@
     var log = [], schlecht = 0;
     function pruef(text, ok, mehr) { log.push((ok ? 'ok   ' : 'FEHL ') + text + (mehr ? ' (' + mehr + ')' : '')); if (!ok) { schlecht++; } }
     function warte(ms) { return new Promise(function (ja) { setTimeout(ja, ms); }); }
+    // headless Edge draws without a graphics card: simulation time can lag behind real time, so wait for a condition
+    function bis(fn, ms) { var t0 = Date.now(); return new Promise(function (ja) { (function r() { if (fn()) { ja(true); } else if (Date.now() - t0 > ms) { ja(false); } else { setTimeout(r, 80); } })(); }); }
     function s() { return AF.jetzt; }
     function runter(x, y, id) { AF.testZeiger('pointerdown', x, y, id || 1); }
     function zieh(x, y, id) { AF.testZeiger('pointermove', x, y, id || 1); }
@@ -42,7 +44,7 @@
                     hoch(r.x, r.y, 3);
                 }
                 hoch(L.gas.x, L.gas.y, 2);
-                if (L.bremse) { runter(L.bremse.x, L.bremse.y, 4); return warte(800).then(function () { pruef(fz + ': Bremse hält an', s().v < 1.5, 'v ' + s().v.toFixed(1)); hoch(L.bremse.x, L.bremse.y, 4); }); }
+                if (L.bremse) { runter(L.bremse.x, L.bremse.y, 4); return bis(function () { return s().v < 1.5; }, 6000).then(function () { pruef(fz + ': Bremse hält an', s().v < 1.5, 'v ' + s().v.toFixed(1)); hoch(L.bremse.x, L.bremse.y, 4); }); }
             });
         }
         if (L.fahr) {
@@ -102,7 +104,25 @@
             return warte(300);
         });
     }).then(function () {
-        var demos = ['wechsel', 'garage', 'nacht', 'regen', 'schnee', 'tunnel', 'bruecke', 'enten', 'reh', 'ampel', 'bahn', 'tankstelle', 'feuer', 'hydrant', 'zebra', 'kelle',
+        // loading dock: reversing with the rear camera, then the forklift
+        var st = s(); st.def.demo(st, 'rueckwaerts');
+        var rampen = st.obj.filter(function (o) { return o.typ === 'rampe'; }), r = rampen[rampen.length - 1];   // the one the demo just made (a random ramp on the road may already exist)
+        pruef('LKW: Rückwärts an die Rampe beginnt', r && r.phase === 'rueck');
+        return bis(function () { return r.phase === 'laden' || r.phase === 'fertig'; }, 12000).then(function () { pruef('LKW: Gabelstapler lädt ab', r.phase === 'laden' || r.phase === 'fertig', r.phase); });
+    }).then(function () {
+        // railway switch: choose right with the button, the train takes that branch
+        return waehle('lok').then(function () {
+            var st = s(); st.def.demo(st, 'weiche');
+            var w = st.obj.filter(function (o) { return o.typ === 'weiche' && o.phase === 'kommt'; }).sort(function (a, b) { return a.d - b.d; })[0], k = st.knoepfe.filter(function (q) { return q.id === 'weicheR'; })[0];
+            tippe(k.x, k.y);
+            pruef('Lok: Weichenknopf rechts stellt die Weiche', w && w.wahl === 'R', w && w.wahl);
+            st.autoGas = true;
+            return bis(function () { return s().weicheNach && s().zone === 'berge'; }, 15000).then(function () {
+                pruef('Lok: Zug fährt nach rechts in die Berge', s().weicheNach && s().weicheNach.wahl === 'R' && s().zone === 'berge', s().zone);
+            });
+        });
+    }).then(function () {
+        var demos = ['weiche', 'hafen', 'berge', 'rueckwaerts', 'wechsel', 'garage', 'nacht', 'regen', 'schnee', 'tunnel', 'bruecke', 'enten', 'reh', 'ampel', 'bahn', 'tankstelle', 'feuer', 'hydrant', 'zebra', 'kelle',
             'krankenhaus', 'patient', 'kipper', 'rampe', 'hupe', 'heuballen', 'kuehe', 'landen', 'suche', 'tonne', 'haltestelle', 'panne', 'werkstatt', 'schalung', 'signal', 'bahnhof'];
         return demos.reduce(function (p, n) {
             return p.then(function () {

@@ -6,13 +6,13 @@
      right comes back from the left ("Runde um den Block").
    Static layers are prerendered into a few offscreen canvases (chunks of <= 2048 px); moving things are drawn per frame.
    Demo switches (?spiel=stadt&demo=...): bauernhof feuerwache haeuser polizei park baustelle krankenhaus werkstatt
-     bahnhof nacht regen rechts heli
+     bahnhof nacht nachtbau regen rechts heli garage   (+ &vor=<sek> runs the scene forward, + &zonen=1 shows every hit zone)
    For tests: s.dinge = hotspots ({ id, ebene, box via s.boxVon(d) }), s.fz = road vehicles, s.zeige(x) moves the camera. */
 (function () {
     'use strict';
     var AF = window.AF, M = AF.mal, FZ = AF.fz;
     var TAU = Math.PI * 2;
-    var CW = 5480;                 // city width
+    var CW = 5760;                 // city width
     var Y0 = 150;                  // top of the prerendered layer
     var GY = 640;                  // ground line of the buildings
     var STR = 700;                 // top of the main road
@@ -21,8 +21,8 @@
     var GLEIS = 975;               // rail top
     var FS = 0.4, FSF = 0.38, GS = 0.34;   // vehicle scale: near lane, far lane, parked / in garages
     var STOP_NAH = 2470, STOP_FERN = 2585;  // stop lines at the traffic light
-    var BUS_HALT = 4770, TONNEN_X = 1957, KREUZUNG = 4520, ZUG_HALT = 5110, ZUG_LAENGE = 560;
-    var LAMPEN = [660, 1285, 2008, 2705, 3330, 4078, 4612, 5040];
+    var BUS_HALT = 5050, TONNEN_X = 1957, KREUZUNG = 4800, ZUG_HALT = 5390, ZUG_LAENGE = 560;
+    var LAMPEN = [674, 1280, 3575, 4782, 5320];   // in gaps, never in front of a hotspot
     var RING = CW + 600;
 
     function mod(a, n) { return ((a % n) + n) % n; }
@@ -92,15 +92,6 @@
         M.ellipse(c, 9, 2, 3, 5, '#e63946', 0);
         M.kreis(c, 5, -8, 2.2, M.LINIE, 0);
         c.restore();
-        c.restore();
-    }
-    // crescent moon by clipping (AF.mal.mond cuts a hole with destination-out, which shows black on the opaque canvas)
-    function mond(c, x, y, r) {
-        c.save();
-        c.beginPath(); c.rect(x - r - 4, y - r - 4, 2 * r + 8, 2 * r + 8);
-        c.arc(x + r * 0.45, y - r * 0.2, r * 0.85, 0, TAU, true);
-        c.clip('evenodd');
-        M.kreis(c, x, y, r, '#fff6c9', 0);
         c.restore();
     }
     function maus(c, x, y, k, blick) {
@@ -269,77 +260,77 @@
         M.box(c, 2072, 528, 16, 16, 4, '#555b6e', 3);
 
         // ---- park ----
-        c.fillStyle = '#8fd977'; c.fillRect(2620, 592, 700, 50);
-        M.baum(c, 2660, GY, 0.95, 0);
-        c.beginPath(); c.arc(2698, 640, 12, Math.PI, TAU); c.closePath(); c.fillStyle = '#2b2d42'; c.fill();
-        M.busch(c, 2760, 642, 1.0);
-        M.ellipse(c, 2890, 624, 128, 22, '#4cc9f0', 5);
-        M.ellipse(c, 2890, 621, 104, 13, '#7ad7f5', 0);
-        [2768, 2780, 3010, 3020].forEach(function (rx, j) { M.linie(c, rx, 630, rx + (j % 2 ? 4 : -4), 590, '#3a7d2c', 4); M.ellipse(c, rx + (j % 2 ? 4 : -4), 590, 4, 10, '#8d5524', 0); });
-        M.box(c, 2984, 616, 112, 24, 8, '#ced4da', 5);
-        M.box(c, 3032, 584, 16, 36, 4, '#adb5bd', 4);
-        M.ellipse(c, 3040, 584, 22, 6, '#ced4da', 4);
+        c.fillStyle = '#8fd977'; c.fillRect(2620, 592, 950, 50);
+        M.baum(c, 2700, GY, 0.95, 0);
+        c.beginPath(); c.arc(2738, 640, 13, Math.PI, TAU); c.closePath(); c.fillStyle = '#2b2d42'; c.fill();
+        M.busch(c, 2820, 642, 1.0);
+        M.ellipse(c, 2985, 624, 110, 22, '#4cc9f0', 5);
+        M.ellipse(c, 2985, 621, 88, 13, '#7ad7f5', 0);
+        [2884, 2894, 3078, 3088].forEach(function (rx, j) { M.linie(c, rx, 630, rx + (j % 2 ? 4 : -4), 590, '#3a7d2c', 4); M.ellipse(c, rx + (j % 2 ? 4 : -4), 590, 4, 10, '#8d5524', 0); });
+        M.box(c, 3239, 616, 112, 24, 8, '#ced4da', 5);
+        M.box(c, 3287, 584, 16, 36, 4, '#adb5bd', 4);
+        M.ellipse(c, 3295, 584, 22, 6, '#ced4da', 4);
         // bench (seat front drawn per frame over the Oma)
-        M.box(c, 3098, 574, 94, 10, 3, '#a0673a', 3);
-        M.linie(c, 3108, 610, 3108, 640, M.LINIE, 5); M.linie(c, 3182, 610, 3182, 640, M.LINIE, 5);
+        M.box(c, 3358, 574, 94, 10, 3, '#a0673a', 3);
+        M.linie(c, 3368, 610, 3368, 640, M.LINIE, 5); M.linie(c, 3442, 610, 3442, 640, M.LINIE, 5);
         // swing frame
-        M.linie(c, 3226, GY, 3238, 520, '#e63946', 9); M.linie(c, 3314, GY, 3302, 520, '#e63946', 9);
-        M.linie(c, 3230, 522, 3310, 522, '#c1121f', 9);
+        M.linie(c, 3471, GY, 3483, 520, '#e63946', 9); M.linie(c, 3559, GY, 3547, 520, '#e63946', 9);
+        M.linie(c, 3475, 522, 3555, 522, '#c1121f', 9);
 
         // ---- building site ----
-        for (x = 3340; x < 3600; x += 64) {
+        for (x = 3620; x < 3880; x += 64) {
             M.box(c, x, 566, 62, 72, 3, 'rgba(255,255,255,.25)', 3);
             c.strokeStyle = 'rgba(80,80,90,.45)'; c.lineWidth = 1.5;
             for (i = 6; i < 62; i += 8) { c.beginPath(); c.moveTo(x + i, 568); c.lineTo(x + i, 636); c.stroke(); }
         }
-        c.beginPath(); c.moveTo(3296, 642); c.quadraticCurveTo(3382, 500, 3466, 642); c.closePath(); M.fuell(c, '#8d5524', 5);
-        c.fillStyle = '#6f4518'; [[3350, 610], [3392, 585], [3420, 622], [3370, 632]].forEach(function (p) { c.beginPath(); c.arc(p[0], p[1], 7, 0, TAU); c.fill(); });
-        M.box(c, 3835, 628, 212, 14, 3, '#adb5bd', 4);
+        c.beginPath(); c.moveTo(3576, 642); c.quadraticCurveTo(3662, 500, 3746, 642); c.closePath(); M.fuell(c, '#8d5524', 5);
+        c.fillStyle = '#6f4518'; [[3630, 610], [3672, 585], [3700, 622], [3650, 632]].forEach(function (p) { c.beginPath(); c.arc(p[0], p[1], 7, 0, TAU); c.fill(); });
+        M.box(c, 4115, 628, 212, 14, 3, '#adb5bd', 4);
         // tower crane: mast, cab, jib
         c.strokeStyle = '#f4a300'; c.lineWidth = 6;
-        c.beginPath(); c.moveTo(3746, GY); c.lineTo(3746, 226); c.moveTo(3774, GY); c.lineTo(3774, 226); c.stroke();
+        c.beginPath(); c.moveTo(4026, GY); c.lineTo(4026, 226); c.moveTo(4054, GY); c.lineTo(4054, 226); c.stroke();
         c.lineWidth = 3;
-        for (i = 640; i > 240; i -= 30) { c.beginPath(); c.moveTo(3746, i); c.lineTo(3774, i - 30); c.stroke(); }
-        M.box(c, 3726, 232, 66, 40, 6, '#ffc300', 4);
-        M.box(c, 3760, 238, 26, 22, 4, '#bde0fe', 3);
+        for (i = 640; i > 240; i -= 30) { c.beginPath(); c.moveTo(4026, i); c.lineTo(4054, i - 30); c.stroke(); }
+        M.box(c, 4006, 232, 66, 40, 6, '#ffc300', 4);
+        M.box(c, 4040, 238, 26, 22, 4, '#bde0fe', 3);
         c.strokeStyle = '#f4a300'; c.lineWidth = 5;
-        c.beginPath(); c.moveTo(3684, 206); c.lineTo(4068, 206); c.moveTo(3684, 226); c.lineTo(4068, 226); c.stroke();
+        c.beginPath(); c.moveTo(3964, 206); c.lineTo(4348, 206); c.moveTo(3964, 226); c.lineTo(4348, 226); c.stroke();
         c.lineWidth = 3;
-        for (i = 3690; i < 4064; i += 24) { c.beginPath(); c.moveTo(i, 226); c.lineTo(i + 12, 206); c.lineTo(i + 24, 226); c.stroke(); }
-        M.linie(c, 3760, 168, 3690, 206, M.LINIE, 3); M.linie(c, 3760, 168, 4060, 206, M.LINIE, 3);
-        M.poly(c, [3750, 206, 3760, 166, 3770, 206], '#ffc300', 3);
-        M.box(c, 3688, 226, 44, 34, 3, '#adb5bd', 4);
+        for (i = 3970; i < 4344; i += 24) { c.beginPath(); c.moveTo(i, 226); c.lineTo(i + 12, 206); c.lineTo(i + 24, 226); c.stroke(); }
+        M.linie(c, 4040, 168, 3970, 206, M.LINIE, 3); M.linie(c, 4040, 168, 4340, 206, M.LINIE, 3);
+        M.poly(c, [4030, 206, 4040, 166, 4050, 206], '#ffc300', 3);
+        M.box(c, 3968, 226, 44, 34, 3, '#adb5bd', 4);
 
         // ---- hospital ----
-        M.box(c, 4100, 340, 380, 300, 6, '#ffffff');
-        c.fillStyle = '#2a9d8f'; c.fillRect(4103, 343, 374, 26);
-        M.rr(c, 4100, 340, 380, 300, 6); c.lineWidth = 6; c.strokeStyle = M.LINIE; c.stroke();
-        for (i = 0; i < 2; i++) { for (x = 0; x < 5; x++) { fenster(c, s, 4120 + x * 70, 386 + i * 52, 44, 36, 'kh'); } }
-        M.herz(c, 4250, 520, 24, '#e63946', 4);
-        M.box(c, 4130, 560, 64, 80, 6, '#3d405b', 5);
-        M.box(c, 4320, 490, 150, 150, 8, '#3d405b', 6);
-        M.ellipse(c, 4210, 338, 84, 9, '#555b6e', 4); M.ellipse(c, 4210, 337, 60, 5, '#ffffff', 0);
+        M.box(c, 4380, 340, 380, 300, 6, '#ffffff');
+        c.fillStyle = '#2a9d8f'; c.fillRect(4383, 343, 374, 26);
+        M.rr(c, 4380, 340, 380, 300, 6); c.lineWidth = 6; c.strokeStyle = M.LINIE; c.stroke();
+        for (i = 0; i < 2; i++) { for (x = 0; x < 5; x++) { fenster(c, s, 4400 + x * 70, 386 + i * 52, 44, 36, 'kh'); } }
+        M.herz(c, 4530, 520, 24, '#e63946', 4);
+        M.box(c, 4410, 560, 64, 80, 6, '#3d405b', 5);
+        M.box(c, 4600, 490, 150, 150, 8, '#3d405b', 6);
+        M.ellipse(c, 4490, 338, 84, 9, '#555b6e', 4); M.ellipse(c, 4490, 337, 60, 5, '#ffffff', 0);
 
         // ---- petrol station + garage ----
-        M.box(c, 4545, 518, 12, 122, 3, '#adb5bd', 4); M.box(c, 4718, 518, 12, 122, 3, '#adb5bd', 4);
-        M.box(c, 4530, 488, 214, 34, 6, '#2a9d8f');
-        c.fillStyle = '#ffd23f'; c.fillRect(4533, 508, 208, 7);
-        [4592, 4690].forEach(function (px) { M.box(c, px - 17, 570, 34, 70, 6, '#e63946', 4); M.box(c, px - 11, 578, 22, 16, 3, '#2b2d42', 3); M.box(c, px - 21, 634, 42, 8, 3, '#6c757d', 3); });
-        M.box(c, 4760, 410, 240, 230, 6, '#adb5bd');
-        c.fillStyle = '#577590'; c.fillRect(4763, 413, 234, 30);
-        M.rr(c, 4760, 410, 240, 230, 6); c.lineWidth = 6; c.strokeStyle = M.LINIE; c.stroke();
-        M.box(c, 4778, 466, 204, 174, 6, '#495057', 6);
-        M.box(c, 4796, 470, 12, 170, 3, '#868e96', 3); M.box(c, 4952, 470, 12, 170, 3, '#868e96', 3);
-        c.save(); c.translate(4880, 428); c.rotate(-0.5); M.box(c, -24, -5, 44, 10, 4, '#fff', 0); M.kreis(c, 24, 0, 11, '#fff', 0); M.kreis(c, 24, 0, 5, '#577590', 0); M.kreis(c, -28, 0, 11, '#fff', 0); c.fillStyle = '#577590'; c.fillRect(-42, -5, 14, 10); c.restore();
+        M.box(c, 4825, 518, 12, 122, 3, '#adb5bd', 4); M.box(c, 4998, 518, 12, 122, 3, '#adb5bd', 4);
+        M.box(c, 4810, 488, 214, 34, 6, '#2a9d8f');
+        c.fillStyle = '#ffd23f'; c.fillRect(4813, 508, 208, 7);
+        [4865, 4975].forEach(function (px) { M.box(c, px - 17, 570, 34, 70, 6, '#e63946', 4); M.box(c, px - 11, 578, 22, 16, 3, '#2b2d42', 3); M.box(c, px - 21, 634, 42, 8, 3, '#6c757d', 3); });
+        M.box(c, 5040, 410, 240, 230, 6, '#adb5bd');
+        c.fillStyle = '#577590'; c.fillRect(5043, 413, 234, 30);
+        M.rr(c, 5040, 410, 240, 230, 6); c.lineWidth = 6; c.strokeStyle = M.LINIE; c.stroke();
+        M.box(c, 5058, 466, 204, 174, 6, '#495057', 6);
+        M.box(c, 5076, 470, 12, 170, 3, '#868e96', 3); M.box(c, 5232, 470, 12, 170, 3, '#868e96', 3);
+        c.save(); c.translate(5160, 428); c.rotate(-0.5); M.box(c, -24, -5, 44, 10, 4, '#fff', 0); M.kreis(c, 24, 0, 11, '#fff', 0); M.kreis(c, 24, 0, 5, '#577590', 0); M.kreis(c, -28, 0, 11, '#fff', 0); c.fillStyle = '#577590'; c.fillRect(-42, -5, 14, 10); c.restore();
 
         // ---- station with clock tower ----
-        M.poly(c, [5068, 434, 5240, 376, 5412, 434], '#9c6644');
-        M.box(c, 5080, 430, 320, 210, 6, '#f4d58d');
-        for (x = 0; x < 4; x++) { if (x === 1) { continue; } fenster(c, s, 5100 + x * 76, 470, 44, 60, 'bf'); }
-        M.box(c, 5176, 520, 56, 120, 20, '#8d5524', 5);
-        M.box(c, 5210, 262, 60, 170, 6, '#e9c46a');
-        M.poly(c, [5200, 266, 5240, 200, 5280, 266], '#9c6644');
-        M.kreis(c, 5240, 304, 27, '#ffffff', 5);
+        M.poly(c, [5348, 434, 5520, 376, 5692, 434], '#9c6644');
+        M.box(c, 5360, 430, 320, 210, 6, '#f4d58d');
+        for (x = 0; x < 4; x++) { if (x === 1) { continue; } fenster(c, s, 5380 + x * 76, 470, 44, 60, 'bf'); }
+        M.box(c, 5456, 520, 56, 120, 20, '#8d5524', 5);
+        M.box(c, 5490, 262, 60, 170, 6, '#e9c46a');
+        M.poly(c, [5480, 266, 5520, 200, 5560, 266], '#9c6644');
+        M.kreis(c, 5520, 304, 27, '#ffffff', 5);
 
         // ---- pavement, road, front strip ----
         M.gehweg(c, -60, CW + 120, GY, 60);
@@ -357,8 +348,8 @@
         // side road over the rails at the level crossing
         c.fillStyle = M.F.strasse; c.fillRect(KREUZUNG - 30, VORN, 60, AF.H - VORN + 10);
         // platform
-        M.box(c, 5070, 942, 420, 34, 4, '#ced4da', 4);
-        c.fillStyle = '#f9e900'; c.fillRect(5072, 970, 416, 4);
+        M.box(c, 5350, 942, 420, 34, 4, '#ced4da', 4);
+        c.fillStyle = '#f9e900'; c.fillRect(5352, 970, 416, 4);
         // rails
         c.fillStyle = '#8d5524';
         for (x = -40; x < CW + 40; x += 34) { c.fillRect(x, GLEIS + 4, 20, 13); }
@@ -422,13 +413,13 @@
             neuesFz('auto', 300, 'nah', 240, { form: 0, farbe: '#e63946' }),
             neuesFz('bus', 1500, 'nah', 175, {}),
             neuesFz('auto', 2750, 'nah', 230, { form: 1, farbe: '#2a9d8f' }),
-            neuesFz('traktor', 3900, 'nah', 105, {}),
-            neuesFz('auto', 4800, 'nah', 250, { form: 2, farbe: '#9b5de5' }),
+            neuesFz('traktor', 4180, 'nah', 105, {}),
+            neuesFz('auto', 5080, 'nah', 250, { form: 2, farbe: '#9b5de5' }),
             neuesFz('auto', 800, 'fern', 235, { form: 1, farbe: '#ffb703' }),
             neuesFz('muell', 2200, 'fern', 150, { tonne: false }),
-            neuesFz('auto', 3300, 'fern', 250, { form: 0, farbe: '#4cc9f0' }),
-            neuesFz('auto', 4300, 'fern', 225, { form: 2, farbe: '#f77f00' }),
-            neuesFz('auto', 5200, 'fern', 245, { form: 1, farbe: '#f15bb5' })
+            neuesFz('auto', 3580, 'fern', 250, { form: 0, farbe: '#4cc9f0' }),
+            neuesFz('auto', 4580, 'fern', 225, { form: 2, farbe: '#f77f00' }),
+            neuesFz('auto', 5480, 'fern', 245, { form: 1, farbe: '#f15bb5' })
         ];
     }
     function ampelHalt(s) { var z = s.ampel.z; return z === 'rot' || z === 'rotgelb' || (z === 'gelb' && s.ampel.t > 0.3); }
@@ -439,7 +430,7 @@
             var v = liste[i];
             if (v.phase === 'raus') { fahreRaus(s, v, dt); continue; }
             if (v.phase === 'rein') { fahreRein(s, v, dt); if (v.weg) { liste.splice(i, 1); i--; } continue; }
-            var ziel = v.sonder ? 520 : v.v0 * (v.boost ? 2.2 : 1);
+            var ziel = v.sonder ? (v.eilig ? 780 : 560) : v.v0 * (v.boost ? 2.2 : 1);
             var hv = halb(v), best = null, bd = 1e9;
             for (j = 0; j < liste.length; j++) {
                 var o = liste[j];
@@ -500,7 +491,7 @@
             if (v.dir > 0 && v.x > CW + 300) { v.x -= RING; v.runde = true; }
             if (v.dir < 0 && v.x < -300) { v.x += RING; }
             v.z.rad += v.v * dt / 15;
-            if (v.sonder) { sonderFahrt(s, v); }
+            if (v.sonder) { v.strecke = (v.strecke || 0) + v.v * dt; sonderFahrt(s, v); }
         }
     }
     function fahreRaus(s, v, dt) {
@@ -529,6 +520,7 @@
         var g = v.g;
         if (v.ton && s.t - (v.tonT || 0) > 0.15) { v.tonT = s.t; v.ton.setze('laut', naehe(s, v.x)); }
         v.z.licht = s.t;
+        if (!v.runde && v.strecke > 700) { abkuerzen(s, v); }
         if (v.runde && v.x > g.tx - 1000 && v.x < g.tx) { g.auf = true; }
         if (v.runde && v.x >= g.tx - 170 && v.x < g.tx + 100) { v.phase = 'rein'; v.t = 0; v.sx = v.x; }
     }
@@ -546,23 +538,59 @@
     // =====================================================================================================
     // Hotspots ("Dinge")
     // =====================================================================================================
+    // A hotspot: b = drawing box (for culling); zonen = hit zones (rectangles, each thing its own area of at least
+    // ~110 x 110, no two fixed zones overlap: check with ?zonen=1 or s.ueberlappungen()). Moving things (bf) use their
+    // drawing box as zone and are left out of the overlap rule; zf(s, d) gives zones that change (helicopter in flight).
     function ding(s, id, ebene, b, def) {
         var d = { id: id, ebene: ebene, b: b, t0: -100, n: 0 };
         for (var k in def) { if (Object.prototype.hasOwnProperty.call(def, k)) { d[k] = def[k]; } }
         s.dinge.push(d); s.ding[id] = d;
         return d;
     }
-    function boxVon(s, d) { return d.bf ? d.bf(s, d) : d.b; }
+    function boxVon(s, d) { return d.bf ? d.bf(s, d) : (d.b || (d.zonen && d.zonen[0])); }
+    function zonenVon(s, d) { if (d.zf) { return d.zf(s, d); } if (d.zonen) { return d.zonen; } return [boxVon(s, d)]; }
+    function festeZonen(s, d) { if (d.fest) { return d.fest; } if (d.zonen) { return d.zonen; } return d.bf ? null : [d.b]; }
+    function beweglich(s, d) { return !festeZonen(s, d) || (d.zf && d.phase); }
+    function schneiden(a, b) { return a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]; }
+    function ueberlappungen(s) {
+        var liste = [], i, j;
+        var fest = s.dinge.filter(function (d) { return d.ebene !== 'deko' && festeZonen(s, d); });
+        for (i = 0; i < fest.length; i++) {
+            for (j = i + 1; j < fest.length; j++) {
+                var a = fest[i], b = fest[j];
+                if ((a.ebene === 'himmel') !== (b.ebene === 'himmel')) { continue; }
+                festeZonen(s, a).forEach(function (za) { festeZonen(s, b).forEach(function (zb) { if (schneiden(za, zb)) { liste.push(a.id + '/' + b.id); } }); });
+            }
+        }
+        return liste;
+    }
+    function zuKlein(s) {
+        return s.dinge.filter(function (d) {
+            var z = d.ebene === 'deko' ? null : festeZonen(s, d);
+            if (!z) { return false; }
+            return !z.some(function (r) { return r[2] >= 105 && r[3] >= 105; });
+        }).map(function (d) { return d.id; });
+    }
     function lauf(s, d) { return s.t - d.t0; }
 
+    var CREW = { feuerwehr: 'feuerwehr', leiter: 'feuerwehr', polizei: 'polizei', kranken: 'sani', abschlepp: 'mann' };
     function garage(s, g) {
-        g.offen = 0; g.daheim = true; g.phase = null; g.auf = false;
-        ding(s, g.id, 'hinten', g.b ? [g.tx - g.b / 2, g.oben, g.b, g.h] : [g.tx - 86, g.y0 - 80, 172, 82], {
-            g: g,
+        g.offen = 0; g.daheim = true; g.phase = null; g.auf = false; g.winkT = -100;
+        var zone = g.b ? [g.tx - g.b / 2, g.oben, g.b, g.h] : [g.tx - 86, g.y0 - 54, 172, 110];
+        ding(s, g.id, 'hinten', g.b ? zone : [g.tx - 86, g.y0 - 80, 172, 82], {
+            g: g, zonen: [zone],
             tipp: function (s, d) {
                 var g2 = d.g;
-                if (!g2.daheim || g2.phase) {
-                    if (g2.typ === 'feuerwehr' || g2.typ === 'leiter') { AF.ton.spiel('glocke', { n: 5 }); } else { AF.ton.spiel('ding'); }
+                if (g2.phase === 'tor') { AF.ton.spiel('tipp'); return; }
+                if (!g2.daheim) {
+                    // vehicle is out: a crew member comes out and waves, and the vehicle hurries back
+                    g2.winkT = s.t;
+                    if (g2.typ === 'feuerwehr' || g2.typ === 'leiter') { AF.ton.spiel('glocke', { n: 5 }); AF.ton.spiel('lachen'); }
+                    else if (g2.typ === 'polizei') { AF.ton.spiel('pfiff'); }
+                    else if (g2.typ === 'kranken') { AF.ton.spiel('dingdong'); }
+                    else { AF.ton.spiel('ratsche'); }
+                    holeZurueck(s, g2);
+                    sag(s, 'Gleich kommt er zurück!');
                     return;
                 }
                 g2.phase = 'tor'; g2.tt = 0; g2.blink = true;
@@ -578,13 +606,17 @@
                     if (g2.b) { g2.offen = Math.min(1, g2.offen + dt / 0.9); }
                     if ((g2.b && g2.offen >= 1) || (!g2.b && g2.tt > 0.9)) { losfahren(s, g2); }
                 } else if (g2.b) {
-                    var ziel = g2.auf ? 1 : 0;
+                    var ziel = (g2.auf || s.t - g2.winkT < 2.8) ? 1 : 0;
                     g2.offen = ziel > g2.offen ? Math.min(1, g2.offen + dt / 0.9) : Math.max(0, g2.offen - dt / 1.1);
                 }
             },
             male: function (s, c, d) {
-                var g2 = d.g;
+                var g2 = d.g, w = s.t - g2.winkT;
                 if (g2.daheim) { FZ.male(c, g2.typ, g2.tx, g2.y0, GS, { licht: g2.blink ? s.t : null, fahrer: true }); }
+                else if (w < 2.8) {
+                    var raus = sanft(Math.min(1, w / 0.6)) * (w > 2.3 ? 1 - (w - 2.3) / 0.5 : 1), hop = Math.abs(Math.sin(w * 7)) * 8;
+                    M.person(c, g2.tx + raus * 20, g2.y0 + (g2.b ? 0 : 0) - hop * (w > 0.6 && w < 2.3 ? 1 : 0), 0.58, CREW[g2.typ], { winken: 1, t: s.t });
+                }
                 if (g2.b) {
                     var hh = g2.h * (1 - g2.offen);
                     if (hh > 3) {
@@ -599,17 +631,31 @@
     }
     function losfahren(s, g) {
         g.phase = 'weg'; g.daheim = false; g.auf = true;
-        var v = neuesFz(g.typ, g.tx, 'nah', 520, { licht: s.t });
-        v.y = g.y0; v.s = GS; v.sonder = true; v.g = g; v.phase = 'raus'; v.t = 0;
+        var v = neuesFz(g.typ, g.tx, 'nah', 560, { licht: s.t });
+        v.y = g.y0; v.s = GS; v.sonder = true; v.g = g; v.phase = 'raus'; v.t = 0; v.strecke = 0;
         if (g.sirene) { v.ton = AF.ton.schleife('sirene', { art: g.sirene, laut: naehe(s, g.tx) }); }
         else { AF.ton.spiel('hupe', { art: 'lkw' }); }
         s.fz.push(v);
     }
+    // the short way round: once the vehicle is out of sight on the right it reappears out of sight on the left of its garage
+    function abkuerzen(s, v) {
+        var ziel = Math.min(v.g.tx - 760, s.kx - 260);
+        if (v.x > s.kx + s.w + 240 && ziel < v.x - 400) { v.x = ziel; v.runde = true; return true; }
+        return false;
+    }
+    function holeZurueck(s, g) {
+        s.fz.forEach(function (v) {
+            if (v.g !== g || v.phase !== 'fahrt') { return; }
+            if (!v.runde && !abkuerzen(s, v)) { v.eilig = true; }
+            if (v.runde) { v.eilig = true; }
+        });
+    }
 
     function heli(s, id, px, py, art) {
-        ding(s, id, 'luft', null, {
+        ding(s, id, 'luft', [px - 80, py - 74, 160, 78], {
             px: px, py: py, art: art, phase: null, t: 0, r: 0.35, rv: 0, x: px, y: py, dir: 1, kipp: 0,
-            bf: function (s, d) { return [d.x - 80, d.y - 70, 160, 74]; },
+            fest: [[px - 70, py - 98, 150, 110]],
+            zf: function (s, d) { return d.phase ? [[d.x - 85, d.y - 80, 170, 86]] : d.fest; },
             tipp: function (s, d) {
                 if (d.phase) { AF.ton.spiel('hupe', { art: 'klein' }); s.fx.spritz('stern', d.x, d.y - 40, 5, { streu: 180 }); return; }
                 d.phase = 'flug'; d.t = 0;
@@ -652,7 +698,7 @@
         var k = sanft((t - a[0]) / (b[0] - a[0]));
         return { sx: AF.misch(a[1], b[1], k), arm1: AF.misch(a[2], b[2], k), arm2: AF.misch(a[3], b[3], k), loeffel: AF.misch(a[4], b[4], k), ladung: AF.misch(a[5], b[5], k) };
     }
-    var KRAN_RUHE = 3900, KRAN_PICK = 3812, KRAN_BAU = 3940, HAKEN_OBEN = 262;
+    var KRAN_RUHE = 4180, KRAN_PICK = 4092, KRAN_BAU = 4220, HAKEN_OBEN = 262;
     function kranPos(s) {
         var k = s.bau.kran, t = k.t, top = GY - 14 - s.bau.etagen * 60;
         if (t < 0) { return { x: KRAN_RUHE, y: HAKEN_OBEN, traegt: false }; }
@@ -745,7 +791,7 @@
         });
 
         // ---------------- farm ----------------
-        ding(s, 'windrad', 'hinten', [22, 222, 120, 418], {
+        ding(s, 'windrad', 'hinten', [22, 222, 120, 418], { zonen: [[22, 222, 120, 300]],
             a: 0, v: 0.6,
             tipp: function (s, d) { d.v = 7; schleifeFuer(s, 'wind', { laut: 1 }, 3); s.fx.spritz('blatt', 80, 330, 6, { streu: 200 }); },
             schritt: function (s, dt, d) { d.a += d.v * dt; d.v = AF.hin(d.v, 0.6, dt, 0.5); },
@@ -760,7 +806,7 @@
                 M.kreis(c, 80, 330, 9, '#ced4da', 4);
             }
         });
-        ding(s, 'scheune', 'hinten', [130, 386, 190, 254], {
+        ding(s, 'scheune', 'hinten', [130, 386, 190, 254], { zonen: [[144, 386, 172, 254]],
             tipp: function (s, d) { if (lauf(s, d) < 2.8) { AF.ton.spiel('miau'); return; } d.t0 = s.t; AF.ton.spiel('tuer'); nach(s, 0.5, function () { AF.ton.spiel('miau'); }); },
             male: function (s, c, d) {
                 var t = lauf(s, d), o = t < 0.3 ? t / 0.3 : (t < 2.3 ? 1 : Math.max(0, 1 - (t - 2.3) / 0.35));
@@ -776,19 +822,19 @@
                 });
             }
         });
-        ding(s, 'kuh', 'hinten', [322, 548, 112, 96], {
-            tipp: function (s, d) { d.t0 = s.t; AF.ton.spiel('muh'); s.fx.spritz('herz', 425, 560, 4, { streu: 60, vy: -40 }); },
-            male: function (s, c, d) { kuh(c, 375, 644, 0.95, s.t, lauf(s, d) < 1.3); }
+        ding(s, 'kuh', 'hinten', [322, 548, 112, 96], { zonen: [[318, 520, 120, 124]],
+            tipp: function (s, d) { d.t0 = s.t; AF.ton.spiel('muh'); s.fx.spritz('herz', 412, 560, 4, { streu: 60, vy: -40 }); },
+            male: function (s, c, d) { kuh(c, 362, 644, 0.95, s.t, lauf(s, d) < 1.3); }
         });
-        ding(s, 'kueken', 'hinten', [424, 604, 100, 44], {
-            k: [{ x: 440, d: 1 }, { x: 462, d: -1 }, { x: 485, d: 1 }, { x: 505, d: -1 }],
+        ding(s, 'kueken', 'hinten', [424, 604, 100, 44], { zonen: [[440, 592, 110, 108]],
+            k: [{ x: 458, d: 1 }, { x: 480, d: -1 }, { x: 505, d: 1 }, { x: 528, d: -1 }],
             tipp: function (s, d) { d.t0 = s.t; AF.ton.spiel('piep'); nach(s, 0.5, function () { AF.ton.spiel('piep'); }); },
             schritt: function (s, dt, d) {
                 var aktiv = lauf(s, d) < 2.6;
                 d.k.forEach(function (k, i) {
                     var tempo = aktiv ? 90 : 6;
                     k.x += k.d * tempo * dt;
-                    if (k.x < 428) { k.d = 1; } if (k.x > 520) { k.d = -1; }
+                    if (k.x < 452) { k.d = 1; } if (k.x > 538) { k.d = -1; }
                     if (aktiv && Math.random() < dt * 1.5) { k.d = -k.d; }
                     if (!aktiv && Math.random() < dt * 0.3) { k.d = -k.d; }
                 });
@@ -798,12 +844,12 @@
                 d.k.forEach(function (k, i) { M.ente(c, k.x, 646, 0.36, { farbe: '#ffe066', blick: k.d, geht: aktiv, t: s.t + i }); });
             }
         });
-        ding(s, 'hahn', 'hinten', [490, 520, 70, 80], {
+        ding(s, 'hahn', 'hinten', [490, 520, 70, 80], { zonen: [[440, 476, 110, 116]],
             tipp: function (s, d) { d.t0 = s.t; AF.ton.spiel('kikeriki'); },
-            male: function (s, c, d) { hahn(c, 525, 598, 0.95, s.t, lauf(s, d) < 1.1); }
+            male: function (s, c, d) { hahn(c, 465, 598, 0.95, s.t, lauf(s, d) < 1.1); }
         });
-        ding(s, 'traktor', 'hinten', null, {
-            x: 590, dir: 1, rad: 0,
+        ding(s, 'traktor', 'hinten', [552, 520, 118, 180], { zonen: [[552, 520, 118, 180]],
+            x: 611, dir: 1, rad: 0,
             bf: function (s, d) { return [d.x - 50, 560, 100, 82]; },
             tipp: function (s, d) {
                 if (lauf(s, d) < 6) { AF.ton.spiel('hupe', { art: 'bagger' }); return; }
@@ -814,11 +860,11 @@
             schritt: function (s, dt, d) {
                 var t = lauf(s, d);
                 if (t < 6 && t > 0.5) {
-                    var u = (t - 0.5) * 1.15, nx = 585 + 58 * Math.sin(u);
+                    var u = (t - 0.5) * 1.15, nx = 611 + 45 * Math.sin(u);
                     d.dir = Math.cos(u) >= 0 ? 1 : -1;
                     d.rad += Math.abs(nx - d.x) / 12; d.x = nx;
                     if (Math.random() < dt * 8) { s.fx.spritz('staub', d.x - d.dir * 40, 636, 1, { streu: 20, vy: -20 }); }
-                } else { d.x = AF.hin(d.x, 585, dt, 2); d.dir = 1; }
+                } else { d.x = AF.hin(d.x, 611, dt, 2); d.dir = 1; }
             },
             male: function (s, c, d) { FZ.male(c, 'traktor', d.x, GY, 0.3, { rad: d.rad, richtung: d.dir, federn: lauf(s, d) < 6 ? Math.sin(s.t * 20) * 1.5 : 0, licht: lauf(s, d) < 6 ? s.t : null }); }
         });
@@ -826,7 +872,7 @@
         // ---------------- fire station ----------------
         garage(s, { id: 'tor1', typ: 'feuerwehr', tx: 800, oben: 480, b: 200, h: 160, y0: GY, sirene: 'feuerwehr', satz: 'Tatütata, die Feuerwehr kommt!' });
         garage(s, { id: 'tor2', typ: 'leiter', tx: 1040, oben: 480, b: 200, h: 160, y0: GY, sirene: 'feuerwehr', satz: 'Die Drehleiter fährt los!' });
-        ding(s, 'glocke', 'hinten', [880, 412, 80, 62], {
+        ding(s, 'glocke', 'hinten', [880, 412, 80, 62], { zonen: [[865, 370, 110, 110]],
             tipp: function (s, d) { d.t0 = s.t; AF.ton.spiel('glocke', { n: 14 }); },
             male: function (s, c, d) {
                 var t = lauf(s, d), sw = t < 1.4 ? Math.sin(t * 30) * 0.5 * (1 - t / 1.4) : 0;
@@ -837,7 +883,9 @@
                 c.restore();
             }
         });
-        ding(s, 'turm', 'hinten', [1160, 165, 100, 285], { nachLicht: true,
+        ding(s, 'turm', 'hinten', [1160, 165, 100, 285], { zonen: [[1155, 160, 115, 290]],
+            fensterJetzt: function (s, d) { return lauf(s, d) < 2.6 ? [1185, 290, 50, 46] : null; },
+            fensterMale: function (s, c, d) { M.person(c, 1210, 360, 0.42, 'feuerwehr', { arme: 'vorne', t: s.t }); },
             tipp: function (s, d) {
                 if (lauf(s, d) < 2.6) { return; }
                 d.t0 = s.t; schleifeFuer(s, 'wasser', { laut: 0.8 }, 2.6);
@@ -853,14 +901,9 @@
                 for (var i = 0; i <= 6; i++) { c.lineTo(1212 + i * 8, 160 + Math.sin(s.t * 6 * schnell + i) * 3); }
                 for (i = 6; i >= 0; i--) { c.lineTo(1212 + i * 8, 184 + Math.sin(s.t * 6 * schnell + i) * 3); }
                 c.closePath(); M.fuell(c, '#ffd23f', 3);
-                if (lauf(s, d) < 2.6) {
-                    c.save(); M.rr(c, 1185, 290, 50, 46, 5); c.clip();
-                    M.person(c, 1210, 360, 0.42, 'feuerwehr', { arme: 'vorne', t: s.t });
-                    c.restore();
-                }
             }
         });
-        ding(s, 'stange', 'hinten', [1172, 456, 76, 184], {
+        ding(s, 'stange', 'hinten', [1172, 456, 76, 184], { zonen: [[1155, 450, 115, 190]],
             tipp: function (s, d) {
                 if (lauf(s, d) < 3) { AF.ton.spiel('boing'); return; }
                 d.t0 = s.t; AF.ton.spiel('whoosh'); nach(s, 0.85, function () { AF.ton.spiel('boing'); });
@@ -876,18 +919,13 @@
         });
 
         // ---------------- houses ----------------
-        ding(s, 'haus1', 'hinten', [1300, 300, 220, 200], { nachLicht: true,
+        ding(s, 'haus1', 'hinten', [1300, 300, 220, 200], { zonen: [[1290, 280, 240, 220], [1290, 500, 65, 140], [1465, 500, 65, 140]],
             tipp: function (s, d) { d.t0 = s.t; s.licht.h1 = !s.licht.h1; AF.ton.spiel('klick'); AF.ton.spiel('lachen'); },
-            male: function (s, c, d) {
-                if (lauf(s, d) < 3.2) {
-                    c.save(); M.rr(c, 1388, 410, 44, 54, 5); c.clip();
-                    M.person(c, 1410, 474 + Math.max(0, 1 - lauf(s, d) * 4) * 40, 0.42, 'kind', { winken: 1, t: s.t });
-                    c.restore();
-                }
-            }
+            fensterJetzt: function (s, d) { return lauf(s, d) < 3.2 ? [1388, 410, 44, 54] : null; },
+            fensterMale: function (s, c, d) { M.person(c, 1410, 474 + Math.max(0, 1 - lauf(s, d) * 4) * 40, 0.42, 'kind', { winken: 1, t: s.t }); }
         });
         tuer(s, 'tuer1', 1388, 'kind');
-        ding(s, 'hundehuette', 'hinten', [1530, 556, 96, 84], {
+        ding(s, 'hundehuette', 'hinten', [1530, 556, 96, 84], { zonen: [[1530, 530, 110, 110]],
             tipp: function (s, d) { if (lauf(s, d) > 3) { d.t0 = s.t; } AF.ton.spiel('wuff'); d.bell = s.t; },
             male: function (s, c, d) {
                 var t = lauf(s, d);
@@ -900,7 +938,7 @@
                 }
             }
         });
-        ding(s, 'apfelbaum', 'hinten', [1600, 410, 160, 230], {
+        ding(s, 'apfelbaum', 'hinten', [1600, 410, 160, 230], { zonen: [[1640, 400, 110, 240]],
             aepfel: [], voegel: [],
             tipp: function (s, d) {
                 AF.ton.spiel('knacks');
@@ -923,14 +961,13 @@
                 d.voegel.forEach(function (v) { M.vogel(c, v.x, v.y, 0.8, { fliegt: true, t: s.t, blick: v.vx > 0 ? 1 : -1 }); });
             }
         });
-        ding(s, 'haus2', 'hinten', [1740, 340, 170, 150], { nachLicht: true,
+        ding(s, 'haus2', 'hinten', [1740, 340, 170, 150], { zonen: [[1750, 340, 170, 160], [1750, 500, 57, 140]],
             tipp: function (s, d) { d.t0 = s.t; s.licht.h2 = !s.licht.h2; AF.ton.spiel('miau'); },
-            male: function (s, c, d) {
-                if (lauf(s, d) < 3.4) { c.save(); M.rr(c, 1845, 446, 44, 58, 5); c.clip(); M.katze(c, 1867, 504, 0.42, { t: s.t, mundAuf: lauf(s, d) < 0.6 }); c.restore(); }
-            }
+            fensterJetzt: function (s, d) { return lauf(s, d) < 3.4 ? [1845, 450, 44, 54] : null; },
+            fensterMale: function (s, c, d) { M.katze(c, 1867, 504, 0.42, { t: s.t, mundAuf: lauf(s, d) < 0.6 }); }
         });
         tuer(s, 'tuer2', 1840, 'oma');
-        ding(s, 'tonnen', 'hinten', [1918, 620, 82, 74], {
+        ding(s, 'tonnen', 'hinten', [1918, 620, 82, 74], { zonen: [[1922, 590, 110, 110]],
             tipp: function (s, d) {
                 d.t0 = s.t; AF.ton.spiel('klong');
                 s.tonnenVoll = true;
@@ -948,7 +985,7 @@
 
         // ---------------- police ----------------
         garage(s, { id: 'polizeitor', typ: 'polizei', tx: 2310, oben: 490, b: 180, h: 150, y0: GY, sirene: 'polizei', satz: 'Die Polizei fährt los!' });
-        ding(s, 'polizeilampe', 'hinten', [2050, 470, 62, 80], {
+        ding(s, 'polizeilampe', 'hinten', [2050, 470, 62, 80], { zonen: [[2034, 410, 110, 120]],
             tipp: function (s, d) { d.t0 = s.t; AF.ton.spiel('ding'); },
             male: function (s, c, d) {
                 var an = !s.ding.polizeitor.g.daheim || lauf(s, d) < 3;
@@ -957,16 +994,16 @@
                 s.polizeiLicht = blink;
             }
         });
-        ding(s, 'polizeihund', 'hinten', [2110, 578, 80, 64], {
+        ding(s, 'polizeihund', 'hinten', [2110, 578, 80, 64], { zonen: [[2090, 530, 120, 110]],
             tipp: function (s, d) { d.t0 = s.t; AF.ton.spiel('wuff'); },
             male: function (s, c, d) { var t = lauf(s, d), hop = t < 0.8 ? Math.sin(t / 0.8 * Math.PI) * 22 : 0; M.hund(c, 2140, GY + 2 - hop, 0.46, { t: s.t * (t < 2 ? 2 : 1), mundAuf: t < 0.5, farbe: '#5c4033', halsband: '#1d4ed8' }); }
         });
         heli(s, 'heli1', 2160, 398, 'polizei');
-        ding(s, 'polizist', 'hinten', [2420, 594, 66, 102], {
+        ding(s, 'polizist', 'hinten', [2420, 594, 66, 102], { zonen: [[2405, 586, 110, 114]],
             tipp: function (s, d) { d.t0 = s.t; AF.ton.spiel('pfiff', { lang: true }); },
             male: function (s, c, d) { var t = lauf(s, d); M.person(c, 2450, 696, 0.62, 'polizei', { arme: t < 1.4 ? 'hoch' : null, winken: 0, t: s.t }); }
         });
-        ding(s, 'ampel', 'hinten', [2558, 520, 64, 180], {
+        ding(s, 'ampel', 'hinten', [2558, 520, 64, 180], { zonen: [[2535, 520, 110, 180]],
             tipp: function (s, d) {
                 AF.ton.spiel('tack');
                 if (s.ampel.z === 'gruen') { s.ampel.z = 'gelb'; s.ampel.t = 0; sag(s, 'Rot! Die Autos halten an.'); }
@@ -975,135 +1012,144 @@
             male: function (s, c, d) { M.ampel(c, 2590, 700, 0.66, s.ampel.z); }
         });
 
-        // ---------------- park ----------------
-        ding(s, 'parkbaum', 'hinten', [2580, 420, 160, 210], {
+        // ---------------- park (every thing has its own zone: tree above, then mouse, bush, pond, ice van, fountain, bench, swing) ----------------
+        ding(s, 'parkbaum', 'hinten', [2620, 420, 160, 210], {
+            zonen: [[2645, 380, 130, 180]],
             voegel: [],
             tipp: function (s, d) {
-                s.fx.spritz('blatt', 2660, 500, 10, { streu: 160 });
-                for (var i = 0; i < 2; i++) { d.voegel.push({ x: 2660, y: 470 + i * 20, vx: i ? -150 : 170, vy: -120, t: 0, f: ['#4cc9f0', '#f15bb5'][i] }); }
+                s.fx.spritz('blatt', 2700, 500, 10, { streu: 160 });
+                for (var i = 0; i < 2; i++) { d.voegel.push({ x: 2700, y: 470 + i * 20, vx: i ? -150 : 170, vy: -120, t: 0, f: ['#4cc9f0', '#f15bb5'][i] }); }
                 AF.ton.spiel('piep'); AF.ton.spiel('knacks');
             },
             schritt: function (s, dt, d) { d.voegel.forEach(function (v) { v.t += dt; v.x += v.vx * dt; v.y += v.vy * dt; }); d.voegel = d.voegel.filter(function (v) { return v.t < 5; }); },
             male: function (s, c, d) { d.voegel.forEach(function (v) { M.vogel(c, v.x, v.y, 0.8, { fliegt: true, t: s.t, blick: v.vx > 0 ? 1 : -1, farbe: v.f }); }); }
         });
-        ding(s, 'maus', 'hinten', [2676, 604, 50, 38], {
-            tipp: function (s, d) { d.t0 = s.t; AF.ton.spiel('plopp', { f: 1500 }); nach(s, 0.4, function () { AF.ton.spiel('tipp'); }); },
+        ding(s, 'maus', 'hinten', [2700, 590, 70, 52], {
+            zonen: [[2650, 560, 110, 140]],
+            tipp: function (s, d) { d.t0 = s.t; AF.ton.spiel('quiek'); nach(s, 0.7, function () { AF.ton.spiel('quiek'); }); },
             male: function (s, c, d) {
                 var t = lauf(s, d);
                 if (t > 2.6) { return; }
                 var raus = t < 0.3 ? t / 0.3 : (t < 2.2 ? 1 : 1 - (t - 2.2) / 0.4);
-                maus(c, 2698 + raus * 26, 640, 0.9, 1);
+                var hop = t > 0.3 && t < 2.2 ? Math.abs(Math.sin(t * 8)) * 5 : 0;
+                maus(c, 2738 + raus * 18, 640 - hop, 1.05, 1);
             }
         });
-        ding(s, 'busch', 'hinten', [2702, 594, 116, 48], {
-            tipp: function (s, d) { if (lauf(s, d) < 3.4) { return; } d.t0 = s.t; AF.ton.spiel('plopp'); AF.ton.spiel('knacks'); },
+        ding(s, 'busch', 'hinten', [2762, 594, 116, 48], {
+            zonen: [[2760, 560, 120, 140]],
+            tipp: function (s, d) { if (lauf(s, d) < 3.4) { AF.ton.spiel('knacks'); return; } d.t0 = s.t; AF.ton.spiel('plopp'); AF.ton.spiel('knacks'); },
             male: function (s, c, d) {
                 var t = lauf(s, d);
-                if (t < 3.4) { var x = 2770 + Math.sin(Math.min(1, t / 3.4) * Math.PI) * 80; M.igel(c, x, 644 + Math.abs(Math.sin(t * 9)) * -2, 0.5); }
-                if (t < 0.4) { M.busch(c, 2760 + Math.sin(t * 50) * 3, 642, 1.0); }
+                if (t < 3.4) { var x = 2826 + Math.sin(Math.min(1, t / 3.4) * Math.PI) * 44; M.igel(c, x, 690 - Math.abs(Math.sin(t * 9)) * 3, 0.55); }
+                if (t < 0.4) { M.busch(c, 2820 + Math.sin(t * 50) * 3, 642, 1.0); }
             }
         });
-        ding(s, 'teich', 'hinten', [2764, 590, 252, 52], {
-            enten: [{ x: 2810, d: 1 }, { x: 2880, d: -1 }, { x: 2950, d: 1 }],
+        ding(s, 'teich', 'hinten', [2875, 590, 220, 52], {
+            zonen: [[2880, 540, 210, 160]],
+            enten: [{ x: 2920, d: 1 }, { x: 2985, d: -1 }, { x: 3050, d: 1 }],
             tipp: function (s, d) {
                 d.t0 = s.t; AF.ton.spiel('quak');
                 var e = AF.wahl(d.enten); e.tauch = s.t;
-                nach(s, 0.3, function () { AF.ton.spiel('platsch'); s.fx.spritz('wasser', e.x, 620, 10, { vy: -220, streu: 90 }); });
+                nach(s, 0.3, function () { AF.ton.spiel('platsch'); s.fx.spritz('wasser', e.x, 620, 10, { vy: -220, streu: 90, farbe: '#2f80ed' }); });
             },
             schritt: function (s, dt, d) {
                 var schnell = lauf(s, d) < 2.5 ? 4 : 1;
-                d.enten.forEach(function (e) { e.x += e.d * 14 * schnell * dt; if (e.x < 2790) { e.d = 1; } if (e.x > 2990) { e.d = -1; } });
+                d.enten.forEach(function (e) { e.x += e.d * 14 * schnell * dt; if (e.x < 2910) { e.d = 1; } if (e.x > 3060) { e.d = -1; } });
             },
             male: function (s, c, d) {
                 d.enten.forEach(function (e, i) {
                     var tauch = s.t - (e.tauch || -9), dip = tauch < 1 ? Math.sin(tauch * Math.PI) : 0;
                     c.save(); c.beginPath(); c.rect(e.x - 40, 560, 80, 66); c.clip();
                     c.translate(e.x, 628); c.rotate(dip * 1.1 * e.d);
-                    M.ente(c, 0, 18 * dip, 0.5, { schwimmt: true, blick: e.d, farbe: i === 1 ? '#ffffff' : '#ffd23f' });
+                    M.ente(c, 0, 18 * dip, 0.55, { schwimmt: true, blick: e.d, farbe: i === 1 ? '#ffffff' : '#ffd23f' });
                     c.restore();
                 });
             }
         });
-        ding(s, 'eiswagen', 'hinten', [2864, 594, 140, 100], {
+        ding(s, 'eiswagen', 'hinten', [3090, 560, 150, 136], {
+            zonen: [[3090, 540, 150, 160]],
             tipp: function (s, d) {
                 if (lauf(s, d) < 4) { AF.ton.spiel('ding', { f: 1600 }); return; }
                 d.t0 = s.t; AF.ton.spiel('eis');
-                nach(s, 2.2, function () { AF.ton.spiel('lachen'); s.fx.spritz('herz', 2872, 610, 5, { streu: 60, vy: -60 }); sag(s, 'Mmh, lecker Eis!'); });
+                nach(s, 2.2, function () { AF.ton.spiel('lachen'); s.fx.spritz('herz', 3122, 610, 5, { streu: 60, vy: -60 }); sag(s, 'Mmh, lecker Eis!'); });
             },
             male: function (s, c, d) {
                 var t = lauf(s, d), aktiv = t < 4.4;
-                FZ.male(c, 'auto', 2940, 694, GS, { form: 2, farbe: '#ff8fab', fahrer: false });
-                c.save(); c.translate(2934, 694 - 176 * GS - 4 + (aktiv ? -Math.abs(Math.sin(t * 6)) * 6 : 0)); c.rotate(aktiv ? Math.sin(t * 8) * 0.2 : 0);
+                FZ.male(c, 'auto', 3160, 694, GS, { form: 2, farbe: '#ff8fab', fahrer: false });
+                c.save(); c.translate(3154, 694 - 176 * GS - 4 + (aktiv ? -Math.abs(Math.sin(t * 6)) * 6 : 0)); c.rotate(aktiv ? Math.sin(t * 8) * 0.2 : 0);
                 eisTuete(c, 0, 0, 1.3); c.restore();
-                M.person(c, 3004, 694, 0.46, 'koch', { winken: aktiv ? 1 : 0, t: s.t, blick: -1 });
+                M.person(c, 3222, 694, 0.46, 'koch', { winken: aktiv ? 1 : 0, t: s.t, blick: -1 });
                 if (aktiv) {
-                    var k = sanft(seg(t, 0.2, 1.8)), x = AF.misch(2810, 2872, k);
+                    var k = sanft(seg(t, 0.2, 1.8)), x = AF.misch(3070, 3104, k);
                     M.person(c, x, 694, 0.45, 'kind2', { geht: k < 1 && k > 0, t: s.t, winken: t > 2.2 ? 1 : 0 });
                     if (t > 2.1) { eisTuete(c, x + 17, 694 - 52, 0.8); }
                 }
             }
         });
-        ding(s, 'brunnen', 'hinten', [2984, 540, 112, 100], {
+        ding(s, 'brunnen', 'hinten', [3239, 560, 112, 80], {
+            zonen: [[3240, 500, 110, 200]],
             tipp: function (s, d) { if (lauf(s, d) > 3.5) { d.t0 = s.t; schleifeFuer(s, 'wasser', { laut: 0.7 }, 3.5); } else { AF.ton.spiel('spritzer'); } },
             schritt: function (s, dt, d) {
                 var gross = lauf(s, d) < 3.5;
                 if (gross || Math.random() < dt * 10) {
-                    s.fx.spritz('wasser', 3040, 578, gross ? 4 : 1, { vy: gross ? -520 : -260, streu: gross ? 70 : 26, g: 900, farbe: '#2f80ed' });
-                    if (gross) { s.fx.spritz('wasser', 3000, 612, 1, { vx: -60, vy: -300, streu: 30, farbe: '#2f80ed' }); s.fx.spritz('wasser', 3080, 612, 1, { vx: 60, vy: -300, streu: 30, farbe: '#2f80ed' }); }
+                    s.fx.spritz('wasser', 3295, 578, gross ? 4 : 1, { vy: gross ? -520 : -260, streu: gross ? 70 : 26, g: 900, farbe: '#2f80ed' });
+                    if (gross) { s.fx.spritz('wasser', 3255, 612, 1, { vx: -60, vy: -300, streu: 30, farbe: '#2f80ed' }); s.fx.spritz('wasser', 3335, 612, 1, { vx: 60, vy: -300, streu: 30, farbe: '#2f80ed' }); }
                 }
             }
         });
-        ding(s, 'bank', 'hinten', [3096, 540, 100, 100], {
+        ding(s, 'bank', 'hinten', [3356, 540, 100, 100], {
+            zonen: [[3350, 500, 110, 200]],
             voegel: [],
             tipp: function (s, d) {
                 if (lauf(s, d) < 4.5) { AF.ton.spiel('piep'); return; }
                 d.t0 = s.t; AF.ton.spiel('lachen');
-                s.fx.spritz('erde', 3180, 585, 10, { vx: 100, vy: -120, streu: 60, r: 0.4 });
-                d.voegel = [0, 1, 2].map(function (i) { return { ziel: 3200 + i * 26, x: 2900 - i * 80, y: 300 - i * 40, ph: i }; });
+                s.fx.spritz('erde', 3430, 585, 10, { vx: 100, vy: -120, streu: 60, r: 0.4 });
+                d.voegel = [0, 1, 2].map(function (i) { return { ziel: 3330 + i * 26, x: 3150 - i * 80, y: 300 - i * 40, ph: i }; });
                 nach(s, 0.8, function () { AF.ton.spiel('piep'); });
                 nach(s, 3.6, function () { AF.ton.spiel('piep'); });
             },
             male: function (s, c, d) {
                 var t = lauf(s, d);
-                sitzOma(c, 3134, 628, s.t, t < 0.7);
-                M.box(c, 3098, 598, 94, 12, 3, '#a0673a', 3); M.box(c, 3104, 609, 82, 18, 3, '#8a5530', 3);
+                sitzOma(c, 3394, 628, s.t, t < 0.7);
+                M.box(c, 3358, 598, 94, 12, 3, '#a0673a', 3); M.box(c, 3364, 609, 82, 18, 3, '#8a5530', 3);
                 if (t < 4.8) {
                     d.voegel.forEach(function (v) {
                         var an = sanft(seg(t, 0.3, 1.6)), weg = seg(t, 3.6, 4.8);
-                        var x = AF.misch(v.x, v.ziel, an) + weg * 300, y = AF.misch(v.y, 638, an) - weg * 400;
+                        var x = AF.misch(v.x, v.ziel, an) + weg * 300, y = AF.misch(v.y, 690, an) - weg * 400;
                         var pick = an >= 1 && weg <= 0 ? Math.max(0, Math.sin(s.t * 9 + v.ph)) * 5 : 0;
-                        M.vogel(c, x, y + pick - 8, 0.55, { fliegt: an < 1 || weg > 0, t: s.t, blick: weg > 0 ? 1 : 1 });
+                        M.vogel(c, x, y + pick - 8, 0.55, { fliegt: an < 1 || weg > 0, t: s.t, blick: -1 });
                     });
                 }
             }
         });
-        ding(s, 'luftballon', 'hinten', null, {
+        ding(s, 'luftballon', 'hinten', [3400, 400, 80, 100], {
+            zonen: [[3385, 390, 110, 110]],
             fliegt: -100,
-            bf: function (s, d) { var t = s.t - d.fliegt; if (t < 12) { return [3170, 480 - Math.max(0, t) * 70, 60, 80]; } return [3166, 480, 64, 90]; },
             tipp: function (s, d) {
                 if (s.t - d.fliegt < 12) { AF.ton.spiel('pop'); return; }
                 d.fliegt = s.t; AF.ton.spiel('whoosh'); AF.ton.spiel('lachen');
             },
             male: function (s, c, d) {
-                var t = s.t - d.fliegt, x = 3200, y = 520, wachs = 1;
-                if (t < 12) { y = 520 - t * 70 - t * t * 2; x = 3200 + Math.sin(t * 1.5) * 20 + t * 12; }
-                else if (t < 13) { wachs = sanft(t - 12); }
-                else { x = 3200 + Math.sin(s.t * 1.3) * 4; }
-                if (t >= 12) { M.linie(c, 3190, 606, x, y + 32, M.LINIE, 2); }
+                var t = s.t - d.fliegt, x = 3440, y = 450, wachs = 1;
+                if (t < 12) { y = 450 - t * 70 - t * t * 2; x = 3440 + Math.sin(t * 1.5) * 20 + t * 12; }
+                else if (t < 13) { wachs = sanft(t - 12); x = 3440; }
+                else { x = 3440 + Math.sin(s.t * 1.3) * 4; }
+                if (t >= 12) { M.linie(c, 3450, 606, x, y + 32, M.LINIE, 2); }
                 c.save(); c.translate(x, y); c.scale(wachs, wachs);
-                M.ellipse(c, 0, 0, 22, 28, '#e63946', 4);
-                M.poly(c, [-4, 28, 4, 28, 0, 34], '#e63946', 2);
-                M.ellipse(c, -7, -9, 5, 8, 'rgba(255,255,255,.55)', 0);
+                M.ellipse(c, 0, 0, 26, 32, '#e63946', 4);
+                M.poly(c, [-4, 32, 4, 32, 0, 38], '#e63946', 2);
+                M.ellipse(c, -8, -11, 6, 9, 'rgba(255,255,255,.55)', 0);
                 c.restore();
             }
         });
-        ding(s, 'schaukel', 'hinten', [3226, 516, 90, 126], {
+        ding(s, 'schaukel', 'hinten', [3466, 516, 100, 126], {
+            zonen: [[3460, 500, 110, 200]],
             amp: 0.25,
             tipp: function (s, d) { d.amp = 0.95; AF.ton.spiel('lachen'); AF.ton.spiel('whoosh'); },
             schritt: function (s, dt, d) { d.amp = AF.hin(d.amp, 0.25, dt, 0.35); },
             male: function (s, c, d) {
                 var a = d.amp * Math.sin(s.t * 2.6);
-                c.save(); c.translate(3270, 524); c.rotate(a);
+                c.save(); c.translate(3515, 524); c.rotate(a);
                 M.linie(c, -14, 0, -14, 86, M.LINIE, 3); M.linie(c, 14, 0, 14, 86, M.LINIE, 3);
                 M.person(c, 0, 84, 0.42, 'kind', { arme: 'hoch', t: s.t });
                 M.box(c, -20, 84, 40, 8, 3, '#a0673a', 3);
@@ -1112,10 +1158,10 @@
         });
 
         // ---------------- building site ----------------
-        ding(s, 'erdhaufen', 'hinten', [3300, 520, 160, 120], {
-            tipp: function (s, d) { AF.ton.spiel('steine'); s.fx.spritz('erde', 3400, 560, 8, { vx: 80, vy: -200, streu: 80 }); s.fx.spritz('staub', 3380, 600, 4, { streu: 40 }); }
+        ding(s, 'erdhaufen', 'hinten', [3580, 520, 160, 120], { zonen: [[3580, 500, 120, 110]],
+            tipp: function (s, d) { AF.ton.spiel('steine'); s.fx.spritz('erde', 3680, 560, 8, { vx: 80, vy: -200, streu: 80 }); s.fx.spritz('staub', 3660, 600, 4, { streu: 40 }); }
         });
-        ding(s, 'bagger', 'hinten', [3420, 470, 210, 175], {
+        ding(s, 'bagger', 'hinten', [3700, 470, 210, 175], { zonen: [[3700, 450, 230, 160]],
             tipp: function (s, d) {
                 var b = s.bau.bagger;
                 if (b.t >= 0) { AF.ton.spiel('hupe', { art: 'bagger' }); return; }
@@ -1130,25 +1176,25 @@
                 var p = baggerPose(b.t);
                 if (b.ton) { var arbeit = b.t < 5.6 ? 0.5 + 0.4 * Math.abs(Math.sin(b.t * 3)) : 0; b.ton.setze('wert', arbeit); }
                 var lp = FZ.punkt('bagger', 'loeffel', { arm1: p.arm1, arm2: p.arm2, loeffel: p.loeffel });
-                var wx = 3510 + lp.x * GS * p.sx, wy = 646 + lp.y * GS;
+                var wx = 3790 + lp.x * GS * p.sx, wy = 646 + lp.y * GS;
                 if (b.t > 1.9 && !b.e1) { b.e1 = true; AF.ton.spiel('erde'); s.fx.spritz('staub', wx, wy, 6, { streu: 60 }); }
                 if (b.t > 4.25 && !b.e2) {
                     b.e2 = true; AF.ton.spiel('steine');
                     s.fx.spritz('erde', wx, wy + 10, 12, { vy: 60, streu: 40, dauer: 0.3 });
                     s.bau.kipperLadung = Math.min(1, s.bau.kipperLadung + 0.34);
                 }
-                if (Math.random() < dt * 2.5) { s.fx.spritz('rauch', 3510 - 88 * GS * (p.sx > 0 ? 1 : -1), 646 - 200 * GS, 1, { vy: -50, streu: 12, r: 0.4, dauer: 0.5 }); }
+                if (Math.random() < dt * 2.5) { s.fx.spritz('rauch', 3790 - 88 * GS * (p.sx > 0 ? 1 : -1), 646 - 200 * GS, 1, { vy: -50, streu: 12, r: 0.4, dauer: 0.5 }); }
                 if (b.t > 5.7) { b.t = -1; if (b.ton) { b.ton.stop(0.4); b.ton = null; } if (s.bau.kipperLadung > 0.99) { s.ding.kipper.tipp(s, s.ding.kipper); } }
             },
             male: function (s, c, d) {
                 var p = baggerPose(s.bau.bagger.t);
                 var sx = Math.abs(p.sx) < 0.05 ? (p.sx < 0 ? -0.05 : 0.05) : p.sx;
-                c.save(); c.translate(3510, 646); c.scale(sx, 1);
+                c.save(); c.translate(3790, 646); c.scale(sx, 1);
                 FZ.male(c, 'bagger', 0, 0, GS, { arm1: p.arm1, arm2: p.arm2, loeffel: p.loeffel, ladung: p.ladung, federn: s.bau.bagger.t >= 0 ? Math.sin(s.t * 24) * 1.2 : 0 });
                 c.restore();
             }
         });
-        ding(s, 'kipper', 'hinten', [3568, 612, 172, 84], {
+        ding(s, 'kipper', 'hinten', [3848, 612, 172, 84], { zonen: [[3830, 610, 180, 110]],
             tipp: function (s, d) {
                 var k = s.bau.kipp;
                 if (k.t >= 0) { return; }
@@ -1160,16 +1206,16 @@
                 if (k.t < 0) { return; }
                 k.t += dt;
                 if (k.t > 1 && !k.e) { k.e = true; AF.ton.spiel('steine'); AF.ton.spiel('erde'); }
-                if (k.t > 1 && k.t < 2) { s.bau.kipperLadung = Math.max(0, s.bau.kipperLadung - dt); s.fx.spritz('erde', 3574, 650, 2, { vx: -60, vy: 40, streu: 30 }); }
+                if (k.t > 1 && k.t < 2) { s.bau.kipperLadung = Math.max(0, s.bau.kipperLadung - dt); s.fx.spritz('erde', 3854, 650, 2, { vx: -60, vy: 40, streu: 30 }); }
                 if (k.t > 3) { k.t = -1; s.bau.kipperLadung = 0; }
             },
             male: function (s, c, d) {
                 var k = s.bau.kipp, kipp = k.t < 0 ? 0 : (k.t < 1 ? sanft(k.t) : (k.t < 2 ? 1 : 1 - sanft(k.t - 2)));
                 var hupf = lauf(s, d) < 0.4 ? Math.sin(lauf(s, d) * 25) * 2 : 0;
-                FZ.male(c, 'kipper', 3650, 694, GS, { kipp: kipp, ladung: s.bau.kipperLadung, federn: hupf });
+                FZ.male(c, 'kipper', 3930, 694, GS, { kipp: kipp, ladung: s.bau.kipperLadung, federn: hupf });
             }
         });
-        ding(s, 'kran', 'hinten', [3700, 160, 130, 480], {
+        ding(s, 'kran', 'hinten', [3980, 160, 130, 480], { zonen: [[3980, 160, 120, 450]],
             tipp: function (s, d) {
                 var k = s.bau.kran;
                 if (k.t >= 0) { AF.ton.spiel('klick'); return; }
@@ -1213,11 +1259,11 @@
                 }
             }
         });
-        ding(s, 'neubau', 'hinten', null, {
-            bf: function (s) { var top = GY - 14 - s.bau.etagen * 60; return [3840, top - 60, 200, GY - top + 60]; },
+        ding(s, 'neubau', 'hinten', [4110, 260, 230, 350], { zonen: [[4110, 260, 230, 350]],
+            bf: function (s) { var top = GY - 14 - s.bau.etagen * 60; return [4120, top - 60, 200, GY - top + 60]; },
             tipp: function (s, d) { d.t0 = s.t; AF.ton.spiel('lachen'); AF.ton.spiel('hupe', { art: 'klein' }); },
             male: function (s, c, d) {
-                var n = s.bau.etagen, i, x0 = 3850, w = 180;
+                var n = s.bau.etagen, i, x0 = 4130, w = 180;
                 for (i = 0; i < n; i++) {
                     var y = GY - 14 - (i + 1) * 60, pop = (i === n - 1 && s.t - (s.bau.neu || -9) < 0.5) ? AF.ease.feder((s.t - s.bau.neu) / 0.5) : 1;
                     c.save(); c.translate(x0 + w / 2, y + 60); c.scale(1, pop); c.translate(-(x0 + w / 2), -(y + 60));
@@ -1238,22 +1284,22 @@
                 }
             }
         });
-        ding(s, 'arbeiter', 'hinten', [3738, 590, 76, 106], {
+        ding(s, 'arbeiter', 'hinten', [4018, 590, 76, 106], { zonen: [[4010, 610, 110, 110]],
             tipp: function (s, d) { if (lauf(s, d) < 1.6) { return; } d.t0 = s.t; schleifeFuer(s, 'presslufthammer', { laut: 0.8 }, 1.6); },
-            schritt: function (s, dt, d) { if (lauf(s, d) < 1.6 && Math.random() < dt * 20) { s.fx.spritz(Math.random() < 0.5 ? 'staub' : 'erde', 3792, 690, 1, { vy: -160, streu: 70, r: 0.7 }); } },
+            schritt: function (s, dt, d) { if (lauf(s, d) < 1.6 && Math.random() < dt * 20) { s.fx.spritz(Math.random() < 0.5 ? 'staub' : 'erde', 4072, 690, 1, { vy: -160, streu: 70, r: 0.7 }); } },
             male: function (s, c, d) {
                 var an = lauf(s, d) < 1.6, z = an ? Math.sin(s.t * 70) * 2.5 : 0;
-                M.person(c, 3770 + z, 696, 0.6, 'bau', { arme: 'vorne', t: s.t });
-                M.box(c, 3786 + z, 636 + z, 14, 46, 4, '#6c757d', 3);
-                M.box(c, 3778 + z, 630 + z, 30, 8, 3, '#343a40', 3);
-                M.linie(c, 3793 + z, 682 + z, 3793 + z, 696, '#adb5bd', 4);
+                M.person(c, 4050 + z, 696, 0.6, 'bau', { arme: 'vorne', t: s.t });
+                M.box(c, 4066 + z, 636 + z, 14, 46, 4, '#6c757d', 3);
+                M.box(c, 4058 + z, 630 + z, 30, 8, 3, '#343a40', 3);
+                M.linie(c, 4073 + z, 682 + z, 4073 + z, 696, '#adb5bd', 4);
             }
         });
-        ding(s, 'huetchen', 'hinten', [3800, 640, 64, 56], {
+        ding(s, 'huetchen', 'hinten', [4130, 640, 90, 56], { zonen: [[4120, 610, 110, 110]],
             tipp: function (s, d) { d.t0 = s.t; AF.ton.spiel('klong'); },
             male: function (s, c, d) {
                 var t = lauf(s, d), w = t < 1.2 ? Math.sin(t * 18) * 0.35 * (1 - t / 1.2) : 0;
-                [3815, 3848].forEach(function (x, i) {
+                [4152, 4196].forEach(function (x, i) {
                     c.save(); c.translate(x, 696); c.rotate(i ? -w : w);
                     M.box(c, -16, -6, 32, 6, 2, '#e63946', 3);
                     M.poly(c, [-11, -6, -3, -40, 3, -40, 11, -6], '#f77f00', 3);
@@ -1262,34 +1308,29 @@
                 });
             }
         });
-        ding(s, 'mischer', 'hinten', [3890, 610, 168, 86], {
+        ding(s, 'mischer', 'hinten', [4238, 610, 168, 86], { zonen: [[4230, 610, 175, 110]],
             a: 0,
             tipp: function (s, d) { if (lauf(s, d) < 3) { return; } d.t0 = s.t; schleifeFuer(s, 'mischer', { laut: 1 }, 3); },
             schritt: function (s, dt, d) {
                 var an = lauf(s, d) < 3;
                 d.a += dt * (an ? 6 : 0.8);
-                if (an && lauf(s, d) > 1.8 && Math.random() < dt * 25) { s.fx.spritz('erde', 3970 - 245 * GS, 694 - 58 * GS, 1, { vx: -40, vy: 30, streu: 20, farbe: '#adb5bd', r: 0.8 }); }
+                if (an && lauf(s, d) > 1.8 && Math.random() < dt * 25) { s.fx.spritz('erde', 4318 - 245 * GS, 694 - 58 * GS, 1, { vx: -40, vy: 30, streu: 20, farbe: '#adb5bd', r: 0.8 }); }
             },
-            male: function (s, c, d) { FZ.male(c, 'betonmischer', 3970, 694, GS, { trommel: d.a, federn: lauf(s, d) < 3 ? Math.sin(s.t * 30) : 0 }); }
+            male: function (s, c, d) { FZ.male(c, 'betonmischer', 4318, 694, GS, { trommel: d.a, federn: lauf(s, d) < 3 ? Math.sin(s.t * 30) : 0 }); }
         });
 
         // ---------------- hospital ----------------
-        ding(s, 'krankenhaus', 'hinten', [4100, 370, 380, 110], { nachLicht: true,
+        ding(s, 'krankenhaus', 'hinten', [4380, 370, 380, 110], { zonen: [[4380, 370, 380, 120]],
             tipp: function (s, d) { d.t0 = s.t; d.f = AF.ganz(0, 4); AF.ton.spiel('ding'); s.licht.kh = !s.licht.kh; },
-            male: function (s, c, d) {
-                if (lauf(s, d) < 3) {
-                    var fx = 4120 + d.f * 70;
-                    c.save(); M.rr(c, fx, 386, 44, 36, 5); c.clip();
-                    M.person(c, fx + 22, 440, 0.36, 'sani', { winken: 1, t: s.t }); c.restore();
-                }
-            }
+            fensterJetzt: function (s, d) { return lauf(s, d) < 3 ? [4400 + d.f * 70, 386, 44, 36] : null; },
+            fensterMale: function (s, c, d) { var fx = 4400 + d.f * 70; M.person(c, fx + 22, 440, 0.36, 'sani', { winken: 1, t: s.t }); }
         });
-        garage(s, { id: 'krankentor', typ: 'kranken', tx: 4395, oben: 490, b: 150, h: 150, y0: GY, sirene: 'kranken', satz: 'Der Krankenwagen fährt los!' });
-        heli(s, 'heli2', 4210, 336, 'rettung');
+        garage(s, { id: 'krankentor', typ: 'kranken', tx: 4675, oben: 490, b: 150, h: 150, y0: GY, sirene: 'kranken', satz: 'Der Krankenwagen fährt los!' });
+        heli(s, 'heli2', 4490, 336, 'rettung');
 
         // ---------------- petrol station + garage ----------------
-        [4592, 4690].forEach(function (px, i) {
-            ding(s, 'zapfsaeule' + (i + 1), 'hinten', [px - 24, 566, 48, 76], {
+        [4865, 4975].forEach(function (px, i) {
+            ding(s, 'zapfsaeule' + (i + 1), 'hinten', [px - 24, 566, 48, 76], { zonen: [[px - 55, 540, 110, 120]],
                 zahl: 0,
                 tipp: function (s, d) { d.t0 = s.t; AF.ton.spiel('klick'); nach(s, 1.9, function () { AF.ton.spiel('ding'); }); },
                 schritt: function (s, dt, d) { if (lauf(s, d) < 1.9) { d.zahl += dt * 7; if (Math.random() < dt * 12) { AF.ton.spiel('tack', { abstand: 60 }); } } },
@@ -1306,61 +1347,60 @@
                 }
             });
         });
-        ding(s, 'hebebuehne', 'hinten', [4790, 466, 160, 174], {
+        ding(s, 'hebebuehne', 'hinten', [5070, 466, 160, 174], { zonen: [[5058, 466, 150, 174]],
             h: 0, ziel: 0,
             tipp: function (s, d) { d.ziel = d.ziel > 0.5 ? 0 : 1; schleifeFuer(s, 'hydraulik', { laut: 0.8 }, 1.3).setze('wert', 0.8); nach(s, 1.3, function () { AF.ton.spiel('klong'); }); },
             schritt: function (s, dt, d) { d.h = d.ziel > d.h ? Math.min(d.ziel, d.h + dt / 1.3) : Math.max(d.ziel, d.h - dt / 1.3); },
             male: function (s, c, d) {
                 var y = GY - sanft(d.h) * 86;
-                M.box(c, 4812, y - 6, 136, 8, 2, '#ffd23f', 3);
-                FZ.male(c, 'auto', 4880, y - 6, 0.36, { form: 1, farbe: '#4cc9f0', fahrer: false, rad: d.h * 3 });
+                M.box(c, 5092, y - 6, 136, 8, 2, '#ffd23f', 3);
+                FZ.male(c, 'auto', 5160, y - 6, 0.36, { form: 1, farbe: '#4cc9f0', fahrer: false, rad: d.h * 3 });
             }
         });
-        ding(s, 'mechaniker', 'hinten', [4936, 560, 52, 80], {
-            tipp: function (s, d) { d.t0 = s.t; AF.ton.spiel('ratsche'); nach(s, 0.5, function () { AF.ton.spiel('schrauber'); }); s.fx.spritz('funke', 4950, 600, 6, { streu: 120, vy: -100 }); },
+        ding(s, 'mechaniker', 'hinten', [5216, 560, 52, 80], { zonen: [[5208, 500, 110, 140]],
+            tipp: function (s, d) { d.t0 = s.t; AF.ton.spiel('ratsche'); nach(s, 0.5, function () { AF.ton.spiel('schrauber'); }); s.fx.spritz('funke', 5230, 600, 6, { streu: 120, vy: -100 }); },
             male: function (s, c, d) {
                 var t = lauf(s, d), w = t < 1.2 ? Math.sin(t * 22) * 0.6 : 0;
-                M.person(c, 4962, GY, 0.5, 'mann', { arme: 'vorne', t: s.t, blick: -1 });
-                c.save(); c.translate(4940, 600); c.rotate(-0.8 + w);
+                M.person(c, 5242, GY, 0.5, 'mann', { arme: 'vorne', t: s.t, blick: -1 });
+                c.save(); c.translate(5220, 600); c.rotate(-0.8 + w);
                 M.box(c, -3, -24, 6, 30, 3, '#ced4da', 3); M.kreis(c, 0, -26, 6, '#ced4da', 3);
                 c.restore();
             }
         });
-        garage(s, { id: 'abschlepp', typ: 'abschlepp', tx: 4880, oben: 0, b: 0, h: 0, y0: 694, satz: 'Der Abschleppwagen hilft!' });
+        garage(s, { id: 'abschlepp', typ: 'abschlepp', tx: 5160, oben: 0, b: 0, h: 0, y0: 694, satz: 'Der Abschleppwagen hilft!' });
 
         // ---------------- station ----------------
-        ding(s, 'uhr', 'hinten', [5200, 200, 80, 140], {
+        ding(s, 'uhr', 'hinten', [5480, 200, 80, 140], { zonen: [[5465, 190, 110, 150]],
             voegel: [],
             tipp: function (s, d) {
                 d.t0 = s.t; AF.ton.spiel('uhr');
-                d.voegel.push({ x: 5240, y: 250, vx: 140, vy: -90, t: 0 }, { x: 5240, y: 250, vx: -150, vy: -110, t: 0 });
+                d.voegel.push({ x: 5520, y: 250, vx: 140, vy: -90, t: 0 }, { x: 5520, y: 250, vx: -150, vy: -110, t: 0 });
                 nach(s, 0.2, function () { AF.ton.spiel('piep'); });
             },
             schritt: function (s, dt, d) { d.voegel.forEach(function (v) { v.t += dt; v.x += v.vx * dt; v.y += v.vy * dt; }); d.voegel = d.voegel.filter(function (v) { return v.t < 5; }); },
             male: function (s, c, d) {
                 var t = lauf(s, d), dreh = t < 2 ? sanft(t / 2) * TAU * 2 : 0;
                 var std = s.t * 0.01 + dreh, minu = s.t * 0.12 + dreh * 12;
-                M.linie(c, 5240, 304, 5240 + Math.sin(std) * 14, 304 - Math.cos(std) * 14, M.LINIE, 5);
-                M.linie(c, 5240, 304, 5240 + Math.sin(minu) * 21, 304 - Math.cos(minu) * 21, M.LINIE, 3.5);
-                M.kreis(c, 5240, 304, 3, '#e63946', 0);
+                M.linie(c, 5520, 304, 5520 + Math.sin(std) * 14, 304 - Math.cos(std) * 14, M.LINIE, 5);
+                M.linie(c, 5520, 304, 5520 + Math.sin(minu) * 21, 304 - Math.cos(minu) * 21, M.LINIE, 3.5);
+                M.kreis(c, 5520, 304, 3, '#e63946', 0);
                 d.voegel.forEach(function (v) { M.vogel(c, v.x, v.y, 0.7, { fliegt: true, t: s.t, blick: v.vx > 0 ? 1 : -1 }); });
             }
         });
-        ding(s, 'bahnhof', 'hinten', [5080, 430, 320, 210], {
+        ding(s, 'bahnhof', 'hinten', [5360, 430, 320, 210], {
             tipp: function (s, d) { if (!s.zug) { zugKommt(s); } else { AF.ton.spiel('zugpfeife'); } }
         });
 
-        // ---------------- street lamps ----------------
+        // ---------------- street lamps (decoration only: they stand in front of buildings that are hotspots; on at night) ----------------
         LAMPEN.forEach(function (lx, i) {
-            ding(s, 'lampe' + (i + 1), 'hinten', [lx - 8, 494, 64, 48], {
+            ding(s, 'lampe' + (i + 1), 'deko', [lx - 8, 494, 64, 48], {
                 um: false,
-                tipp: function (s, d) { d.um = !d.um; AF.ton.spiel('klick'); },
                 male: function (s, c, d) { laterne(c, lx, lampeAn(s, d)); }
             });
         });
 
         // ---------------- front strip ----------------
-        ding(s, 'haltestelle', 'vorn', [4686, 756, 112, 120], {
+        ding(s, 'haltestelle', 'vorn', [4966, 756, 112, 120], {
             tipp: function (s, d) {
                 d.t0 = s.t; AF.ton.spiel('ding');
                 s.fz.forEach(function (v) { if (v.typ === 'bus' && v.halteAus <= 0) { v.boost = true; } });
@@ -1368,15 +1408,15 @@
             male: function (s, c, d) {
                 var t = lauf(s, d), hop = t < 0.6 ? Math.sin(t / 0.6 * Math.PI) * 18 : 0;
                 var wechsel = s.t - (s.haltestelle.wechsel || -9);
-                M.box(c, 4692, 782, 90, 70, 6, 'rgba(189,224,254,.45)', 4);
-                M.box(c, 4704, 836, 56, 8, 2, '#a0673a', 2);
+                M.box(c, 4972, 782, 90, 70, 6, 'rgba(189,224,254,.45)', 4);
+                M.box(c, 4984, 836, 56, 8, 2, '#a0673a', 2);
                 if (wechsel > 2.5 || wechsel < 0.6) {
-                    M.person(c, 4740, VORN - hop, 0.5, s.haltestelle.art, { winken: t < 2 ? 1 : 0, t: s.t });
+                    M.person(c, 5020, VORN - hop, 0.5, s.haltestelle.art, { winken: t < 2 ? 1 : 0, t: s.t });
                 }
                 if (wechsel > 0.6 && wechsel < 0.7) { s.haltestelle.art = AF.wahl(['frau', 'opa', 'kind', 'mann', 'oma']); }
-                M.box(c, 4686, 770, 106, 14, 4, '#577590', 4);
-                M.box(c, 4790, 770, 8, VORN - 770, 3, '#6c757d', 3);
-                M.kreis(c, 4794, 760, 16, '#ffd23f', 4); M.text(c, 'H', 4794, 761, 20, '#2a9d8f');
+                M.box(c, 4966, 770, 106, 14, 4, '#577590', 4);
+                M.box(c, 5070, 770, 8, VORN - 770, 3, '#6c757d', 3);
+                M.kreis(c, 5074, 760, 16, '#ffd23f', 4); M.text(c, 'H', 5074, 761, 20, '#2a9d8f');
             }
         });
         ding(s, 'schranke', 'vorn', [KREUZUNG - 80, 860, 160, 110], {
@@ -1398,13 +1438,13 @@
                 M.kreis(c, kx + 10, 902, 6, zu > 0.05 && !blink ? '#ff3b30' : '#6b2b2b', 3);
             }
         });
-        ding(s, 'bahnsteig', 'vorn', [5200, 860, 180, 100], {
+        ding(s, 'bahnsteig', 'vorn', [5480, 860, 180, 100], { zonen: [[5480, 855, 180, 115]],
             tipp: function (s, d) { d.t0 = s.t; AF.ton.spiel('lachen'); if (!s.zug) { zugKommt(s); } },
             male: function (s, c, d) {
                 if (s.bahnsteigLeer) { return; }
                 var t = lauf(s, d);
-                M.person(c, 5260, 958, 0.44, 'oma', { winken: t < 2 ? 1 : 0, t: s.t });
-                M.person(c, 5330, 958, 0.4, 'kind', { winken: t < 2 ? 1 : 0, t: s.t + 1 });
+                M.person(c, 5540, 958, 0.44, 'oma', { winken: t < 2 ? 1 : 0, t: s.t });
+                M.person(c, 5610, 958, 0.4, 'kind', { winken: t < 2 ? 1 : 0, t: s.t + 1 });
             }
         });
         ding(s, 'zug', 'vorn', null, {
@@ -1415,7 +1455,7 @@
     }
 
     function tuer(s, id, x, art) {
-        ding(s, id, 'hinten', [x - 6, 540, 56, 100], {
+        ding(s, id, 'hinten', [x - 6, 540, 56, 100], { zonen: [[x - 33, 500, 110, 140]],
             tipp: function (s, d) {
                 if (lauf(s, d) < 3.4) { AF.ton.spiel('ding'); return; }
                 d.t0 = s.t; AF.ton.spiel('dingdong');
@@ -1511,6 +1551,10 @@
             s.haltestelle = { art: 'frau', wechsel: -9 };
             s.bau = { etagen: 2, fertig: false, kran: { t: -1 }, bagger: { t: -1 }, kipp: { t: -1 }, kipperLadung: 0.34, neu: -9 };
             s.boxVon = function (d) { return boxVon(s, d); };
+            s.zonenVon = function (d) { return zonenVon(s, d); };
+            s.ueberlappungen = function () { return ueberlappungen(s); };
+            s.zuKlein = function () { return zuKlein(s); };
+            s.zonenZeigen = AF.param('zonen') === '1';
             s.zeige = function (x) { zeige(s, x); };
             s.tippAuf = function (wx, wy) { return tippe(s, wx - s.kx, wy, wx, wy); };
             baueDinge(s);
@@ -1524,7 +1568,7 @@
             s.fz.forEach(function (v) { if (v.ton) { v.ton.stop(0.1); } });
         },
         demo: function (s, name) {
-            var t = { bauernhof: 0, feuerwache: 600, haeuser: 1250, polizei: 2000, park: 2600, baustelle: 3300, krankenhaus: 4000, werkstatt: 4400, bahnhof: 4900, rechts: CW };
+            var t = { bauernhof: 0, feuerwache: 600, haeuser: 1250, polizei: 2000, park: 2600, baustelle: 3580, krankenhaus: 4280, werkstatt: 4680, bahnhof: 5180, rechts: CW };
             if (t[name] != null) { zeige(s, t[name]); }
             if (name === 'feuerwache') { s.ding.tor1.tipp(s, s.ding.tor1); s.ding.stange.tipp(s, s.ding.stange); }
             if (name === 'polizei' || name === 'heli') { zeige(s, 1650); s.ding.heli1.tipp(s, s.ding.heli1); s.ding.ampel.tipp(s, s.ding.ampel); }
@@ -1532,7 +1576,8 @@
             if (name === 'park') { s.ding.eiswagen.tipp(s, s.ding.eiswagen); s.ding.brunnen.tipp(s, s.ding.brunnen); s.ding.bank.tipp(s, s.ding.bank); s.ding.schaukel.tipp(s, s.ding.schaukel); }
             if (name === 'bahnhof') { s.zug = { x: ZUG_HALT + 250, v: 200, phase: 'kommt', halt: 0, rad: 0, dampf: 0 }; }
             if (name === 'krankenhaus') { s.ding.krankentor.tipp(s, s.ding.krankentor); s.ding.heli2.tipp(s, s.ding.heli2); }
-            if (name === 'nacht') { zeige(s, 1200); s.nacht = 1; s.nachtZiel = 1; }
+            if (name === 'nacht' || name === 'nachtbau') { zeige(s, name === 'nacht' ? 1000 : 3900); s.nacht = 1; s.nachtZiel = 1; ['haus1', 'haus2', 'turm', 'krankenhaus'].forEach(function (id) { s.ding[id].tipp(s, s.ding[id]); }); }
+            if (name === 'garage') { zeige(s, 600); var gg = s.ding.tor1.g; gg.offen = 1; losfahren(s, gg); gg.winkT = s.t + 1.6; }
             if (name === 'regen') { zeige(s, 2400); s.ding.wolke2.tipp(s, s.ding.wolke2); s.bogen = s.t - 1; }
             if (name === 'haeuser') { s.ding.tuer1.tipp(s, s.ding.tuer1); s.ding.hundehuette.tipp(s, s.ding.hundehuette); s.ding.haus2.tipp(s, s.ding.haus2); s.ding.apfelbaum.tipp(s, s.ding.apfelbaum); }
             if (name === 'bauernhof') { s.ding.kuh.tipp(s, s.ding.kuh); s.ding.scheune.tipp(s, s.ding.scheune); s.ding.traktor.tipp(s, s.ding.traktor); s.ding.hahn.tipp(s, s.ding.hahn); }
@@ -1625,12 +1670,15 @@
         var fz = s.fz.slice().sort(function (a, b) { return (b.y + b.platz) - (a.y + a.platz); });
         fz.forEach(function (v) { kandidaten.push({ v: v }); });
         rein(hinten, false);
-        // pass 1: exact boxes, pass 2: boxes grown to at least 110 x 110 (small things are easy to hit)
+        // pass 1: the zones as they are (fixed zones never overlap); pass 2: moving things only, grown to at least
+        // 110 x 110 (a small car or a flying plane is easy to hit)
         for (var pass = 0; pass < 2; pass++) {
             for (i = 0; i < kandidaten.length; i++) {
-                var k = kandidaten[i], b = k.v ? fzBox(k.v) : boxVon(s, k.d);
-                var x = k.schirm ? sx : wx, y = k.schirm ? sy : wy;
-                if (pass === 0 ? (x >= b[0] - 8 && x <= b[0] + b[2] + 8 && y >= b[1] - 8 && y <= b[1] + b[3] + 8) : wachsTreffer(b, x, y)) {
+                var k = kandidaten[i], x = k.schirm ? sx : wx, y = k.schirm ? sy : wy, treffer = false;
+                if (k.v) { var fb = fzBox(k.v); treffer = pass === 0 ? innen(fb, x, y, 4) : wachsTreffer(fb, x, y); }
+                else if (pass === 0) { treffer = zonenVon(s, k.d).some(function (z) { return innen(z, x, y, 0); }); }
+                else if (beweglich(s, k.d)) { treffer = zonenVon(s, k.d).some(function (z) { return wachsTreffer(z, x, y); }); }
+                if (treffer) {
                     if (k.v) { fzTipp(s, k.v); return 'fz:' + k.v.typ; }
                     k.d.n++;
                     try { k.d.tipp(s, k.d, wx, wy); } catch (e) { AF.fehl(e, 'stadt.tipp.' + k.d.id); }
@@ -1642,6 +1690,7 @@
         s.fx.spritz('stern', wx, wy, 5, { streu: 160, r: 0.6, g: 100 });
         return null;
     }
+    function innen(b, x, y, rand) { return x >= b[0] - rand && x <= b[0] + b[2] + rand && y >= b[1] - rand && y <= b[1] + b[3] + rand; }
     function wachsTreffer(b, x, y) {
         var w = Math.max(b[2], 110), h = Math.max(b[3], 110), cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2;
         return Math.abs(x - cx) <= w / 2 + 10 && Math.abs(y - cy) <= h / 2 + 10;
@@ -1657,7 +1706,7 @@
         M.sterne(c, w, 560, s.t, n);
         var sx = w - 155, sy = 115;
         if (n < 0.98) { c.save(); c.globalAlpha = 1 - n; M.sonne(c, sx, sy + n * 80, 56, s.t); c.restore(); }
-        if (n > 0.02) { c.save(); c.globalAlpha = n; mond(c, sx, sy + (1 - n) * 80, 48); c.restore(); }
+        if (n > 0.02) { c.save(); c.globalAlpha = n; M.mond(c, sx, sy + (1 - n) * 80, 48); c.restore(); }
         var bogen = s.t - s.bogen;
         if (bogen >= 0 && bogen < 9) {
             var al = Math.min(1, bogen / 1.2, (9 - bogen) / 1.5) * 0.7 * (1 - n);
@@ -1678,7 +1727,7 @@
             });
         }
         s.dinge.forEach(function (d) {
-            if (d.ebene !== 'hinten' || !d.male || d.nachLicht) { return; }
+            if ((d.ebene !== 'hinten' && d.ebene !== 'deko') || !d.male) { return; }
             var b = boxVon(s, d);
             if (!sicht(s, b[0] - 120, b[0] + b[2] + 120)) { return; }
             try { d.male(s, c, d); } catch (e) { AF.fehl(e, 'stadt.male.' + d.id); d.male = null; }
@@ -1716,9 +1765,17 @@
             c.fillStyle = g; c.fillRect(0, 150, w, AF.H - 150);
         }
         lichter(s, c);
-        // things that sit inside windows are drawn after the window lights
+        // people and animals inside windows: their window is always lit while they are there (drawn by lichter), they
+        // stand in front of that light, and at night the same warm room light lies over them as over every lit window
         c.save(); c.translate(-kx, 0);
-        s.dinge.forEach(function (d) { if (d.nachLicht && d.male && sicht(s, d.b[0], d.b[0] + d.b[2])) { d.male(s, c, d); } });
+        s.dinge.forEach(function (d) {
+            var f = d.fensterJetzt ? d.fensterJetzt(s, d) : null;
+            if (!f || !sicht(s, f[0], f[0] + f[2])) { return; }
+            c.save(); M.rr(c, f[0] + 3, f[1] + 3, f[2] - 6, f[3] - 6, 4); c.clip();
+            try { d.fensterMale(s, c, d); } catch (e) { AF.fehl(e, 'stadt.fenster.' + d.id); }
+            if (n > 0.01) { c.fillStyle = 'rgba(255,170,60,' + (0.3 * n) + ')'; c.fillRect(f[0], f[1], f[2], f[3]); }
+            c.restore();
+        });
         c.restore();
         // touch ripples (immediate feedback)
         s.wellen.forEach(function (q) {
@@ -1726,22 +1783,51 @@
             c.beginPath(); c.arc(q.x, q.y, 18 + k * 46, 0, TAU);
             c.lineWidth = 6 * (1 - k); c.strokeStyle = 'rgba(255,255,255,' + (0.8 * (1 - k)) + ')'; c.stroke();
         });
+        if (s.zonenZeigen) { maleZonen(s, c); }
+    }
+
+    // developer view (?zonen=1): every hit zone, red where two fixed zones overlap, dashed for moving things
+    function maleZonen(s, c) {
+        var rot = {};
+        ueberlappungen(s).forEach(function (p) { p.split('/').forEach(function (id) { rot[id] = true; }); });
+        s.dinge.forEach(function (d, i) {
+            if (d.ebene === 'deko') { return; }
+            var schirm = d.ebene === 'himmel', bew = beweglich(s, d);
+            c.save(); if (!schirm) { c.translate(-s.kx, 0); }
+            zonenVon(s, d).forEach(function (z, j) {
+                c.fillStyle = rot[d.id] ? 'rgba(255,0,0,.35)' : 'hsla(' + ((i * 47) % 360) + ',90%,50%,.22)';
+                c.fillRect(z[0], z[1], z[2], z[3]);
+                c.setLineDash(bew ? [10, 8] : []); c.lineWidth = 3; c.strokeStyle = rot[d.id] ? '#ff0000' : 'rgba(0,0,0,.6)';
+                c.strokeRect(z[0], z[1], z[2], z[3]);
+                if (j === 0) { c.setLineDash([]); c.font = 'bold 15px monospace'; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillStyle = '#000'; c.fillText(d.id, z[0] + 4, z[1] + 4); }
+            });
+            c.restore();
+        });
+        c.save(); c.translate(-s.kx, 0); c.setLineDash([10, 8]); c.lineWidth = 2; c.strokeStyle = 'rgba(0,0,0,.5)';
+        s.fz.forEach(function (v) { var b = fzBox(v); c.strokeRect(b[0], b[1], b[2], b[3]); });
+        c.restore();
+        var ue = ueberlappungen(s), kl = zuKlein(s);
+        c.fillStyle = ue.length || kl.length ? '#c00' : '#060'; c.font = 'bold 18px monospace'; c.textAlign = 'left'; c.textBaseline = 'top';
+        c.fillText('Überlappungen: ' + (ue.join(', ') || 'keine') + '   zu klein: ' + (kl.join(', ') || 'keine'), 140, 970);
     }
 
     function lichter(s, c) {
         var n = s.nacht, kx = s.kx, w = s.w, nacht = n > 0.5;
         c.save(); c.translate(-kx, 0);
         // windows
+        // a window with somebody in it is always lit (and open: no bar in the middle)
+        var belegt = s.dinge.map(function (d) { return d.fensterJetzt ? d.fensterJetzt(s, d) : null; }).filter(Boolean);
         if (s.fenster) {
             s.fenster.forEach(function (f) {
                 if (f.x + f.w < kx || f.x > kx + w) { return; }
-                var an = (nacht && f.an) !== !!s.licht[f.g];
+                var offen = belegt.some(function (b) { return Math.abs(b[0] - f.x) < 3 && Math.abs(b[1] - f.y) < 6; });
+                var an = offen || ((nacht && f.an) !== !!s.licht[f.g]);
                 if (!an) { return; }
                 c.fillStyle = '#ffe066'; c.globalAlpha = nacht ? 0.95 : 0.85;
                 c.fillRect(f.x + 3, f.y + 3, f.w - 6, f.h - 6);
                 if (nacht) { c.globalAlpha = 0.25; c.fillRect(f.x - 6, f.y - 6, f.w + 12, f.h + 12); }
                 c.globalAlpha = 1;
-                c.fillStyle = M.LINIE; c.fillRect(f.x + f.w / 2 - 1.5, f.y + 3, 3, f.h - 6);
+                if (!offen) { c.fillStyle = M.LINIE; c.fillRect(f.x + f.w / 2 - 1.5, f.y + 3, 3, f.h - 6); }
             });
         }
         // street lamps
@@ -1777,7 +1863,7 @@
                 c.fillStyle = gz; c.beginPath(); c.moveTo(zx, zy - 6); c.lineTo(zx - 260, zy - 40); c.lineTo(zx - 260, zy + 30); c.lineTo(zx, zy + 6); c.fill();
             }
             // station clock glows
-            if (sicht(s, 5200, 5280)) { c.fillStyle = 'rgba(255,240,160,.35)'; c.beginPath(); c.arc(5240, 304, 36, 0, TAU); c.fill(); }
+            if (sicht(s, 5480, 5560)) { c.fillStyle = 'rgba(255,240,160,.35)'; c.beginPath(); c.arc(5520, 304, 36, 0, TAU); c.fill(); }
         }
         if (s.polizeiLicht && sicht(s, 2040, 2120)) {
             var gp = c.createRadialGradient(2080, 521, 3, 2080, 521, 60);
