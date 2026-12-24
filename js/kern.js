@@ -3,7 +3,7 @@
 (function () {
     'use strict';
     var AF = window.AF = {
-        VERSION: '1.5.2',
+        VERSION: '1.5.3',
         H: 1000,                // world height in units; world width = H * aspect ratio (s.w)
         fehler: [],
         spiele: {},             // id -> scene definition
@@ -340,8 +340,10 @@
                 document.body.appendChild(sk);
             });
         }
-        if ('serviceWorker' in navigator && location.protocol === 'https:') {
-            navigator.serviceWorker.register('sw.js').catch(function () { /* offline is a bonus */ });
+        // offline store and always the newest version (js/frisch.js); the sign is on the start screen
+        if (window.FRISCH && AF.param('test') !== '1') {
+            FRISCH.start({ version: AF.VERSION, aktiv: location.protocol === 'https:' || AF.param('sw') === '1',
+                ruhig: function () { return AF.jetzt && AF.jetzt.id === 'start' && document.getElementById('eltern').hidden; } });
         }
     };
     // for tests: simulate pointer events in world units

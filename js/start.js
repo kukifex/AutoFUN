@@ -182,7 +182,7 @@
         document.getElementById('e-qualitaet').value = AF.einst.qualitaet || 'auto';
         document.getElementById('e-feierabend').value = String(AF.einst.feierabend || 0);
         document.getElementById('e-mehr').hidden = !AF.feierabend.vorbei();
-        document.getElementById('e-version').textContent = 'Fassung ' + AF.VERSION;
+        document.getElementById('e-version').textContent = 'Fassung ' + (window.FRISCH && FRISCH.zustand !== 'aus' ? FRISCH.text() : AF.VERSION);
         box.hidden = false;
     }
     function schliesseEltern() {

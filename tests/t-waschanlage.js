@@ -86,7 +86,7 @@
                         // find a point on the body and tap it once
                         var s = S(), x, y, gefunden = false;
                         for (y = r.y1 - (r.y1 - r.y0) * 0.35; y > r.y0 && !gefunden; y -= 20) {
-                            for (x = (r.x0 + r.x1) / 2 - 100; x < (r.x0 + r.x1) / 2 + 100 && !gefunden; x += 20) {
+                            for (x = r.x0 + 30; x < r.x1 - 30 && !gefunden; x += 20) {      // whole width: the tow truck has an empty bed in the middle
                                 if (AF.abst(x, y, s.knoepfe[0].x, s.knoepfe[0].y) > 0 && aufFahrzeug(x, y)) { tipp(x, y); gefunden = true; }
                             }
                         }
