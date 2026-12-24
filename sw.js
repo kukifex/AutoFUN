@@ -1,7 +1,7 @@
 /* AutoFUN - sw.js: offline. The app files are stored at installation; a new version replaces them.
    VERSION, STAND and the list are written by tools\Update-Dateilisten.ps1 - do not edit by hand. */
-var VERSION = '1.5.0';
-var STAND = 'b916a8bc70';
+var VERSION = '1.5.1';
+var STAND = '64229ec396';
 var KERN = 'autofun-' + VERSION + '-' + STAND;
 var STIMME = 'autofun-stimme';      // the voice files survive app updates: their names carry a checksum
 var STIMMEN = ['stimme/s0-15fb7ceb.bin', 'stimme/s1-2a15e10c.bin'];
