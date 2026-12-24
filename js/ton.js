@@ -284,6 +284,23 @@
         trommel: function (t) { rausch(t, 0.08, 0.7, 'bandpass', 900, 350, 1); ton('triangle', 420, 130, t, 0.16, 0.45); },
         spritzer: function (t) { rausch(t, 0.18, 0.3, 'bandpass', 3000, 1200, 1); },
         knacks: function (t) { rausch(t, 0.03, 0.4, 'bandpass', 1200, 1200, 2); },
+        // for the vehicle workshop
+        klingel: function (t) { [0, 0.09, 0.18, 0.27, 0.5, 0.59, 0.68, 0.77].forEach(function (d) { ton('sine', 2350, 0, t + d, 0.35, 0.16); ton('sine', 3820, 0, t + d, 0.2, 0.07); rausch(t + d, 0.012, 0.2, 'highpass', 5000, 5000, 1); }); },
+        pups: function (t) {
+            var o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), i, d = AF.zz(0.45, 0.8), h = AF.zz(105, 170);
+            o.type = 'sawtooth'; f.type = 'bandpass'; f.frequency.value = 620; f.Q.value = 0.9;
+            for (i = 0; i <= 14; i++) { o.frequency.linearRampToValueAtTime(h * (1 - i * 0.025) * AF.zz(0.8, 1.2), t + 0.001 + d * i / 14); }
+            huelle(g, t, 0.02, d * 0.7, d * 0.3, 0.8); o.connect(f); f.connect(g); g.connect(haupt); o.start(t); o.stop(t + d + 0.1);
+        },
+        elefant: function (t) {
+            var f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1300; f.Q.value = 0.8; f.connect(haupt);
+            [[1, 0.3], [1.51, 0.16]].forEach(function (x) { var o = ton('sawtooth', 330 * x[0], 0, t, 1.0, x[1], f, 0.05); o.frequency.setValueAtTime(330 * x[0], t); o.frequency.linearRampToValueAtTime(690 * x[0], t + 0.28); o.frequency.linearRampToValueAtTime(620 * x[0], t + 0.7); o.frequency.linearRampToValueAtTime(400 * x[0], t + 1); });
+            rausch(t, 0.9, 0.16, 'bandpass', 1500, 2100, 1, null, 0.08);
+        },
+        happs: function (t) { ton('triangle', 260, 520, t, 0.1, 0.4); rausch(t + 0.1, 0.05, 0.7, 'bandpass', 1500, 700, 2); ton('triangle', 420, 170, t + 0.1, 0.12, 0.4); },
+        schmatz: function (t) { ton('sine', 700, 1500, t, 0.09, 0.2); rausch(t + 0.07, 0.05, 0.6, 'bandpass', 2100, 1100, 3); ton('sine', 1200, 500, t + 0.09, 0.08, 0.3); },
+        duese: function (t) { rausch(t, 1.7, 0.5, 'bandpass', 480, 1500, 0.7, null, 0.12); rausch(t, 1.5, 0.3, 'bandpass', 900, 320, 1.2, null, 0.05); },
+        rolle: function (t) { var i; for (i = 0; i < 9; i++) { ton('triangle', 420 + i * 95, 520 + i * 95, t + i * 0.075, 0.09, 0.2); } },
         quiek: function (t) { ton('sine', 1700, 2600, t, 0.09, 0.22); ton('sine', 2100, 3000, t + 0.12, 0.08, 0.18); }   // mouse squeak
     };
 

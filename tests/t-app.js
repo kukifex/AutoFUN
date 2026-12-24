@@ -40,13 +40,13 @@
         });
     }
 
-    var SPIELE = ['alarm', 'cockpit', 'waschanlage', 'stadt', 'baustelle'];
+    var SPIELE = ['alarm', 'cockpit', 'waschanlage', 'stadt', 'baustelle', 'baukasten'];
     var kette = bis(function () { return AF.jetzt && AF.jetzt.id === 'start'; }, 5000).then(function (ok) {
         pruef('Startbildschirm läuft', ok);
         var platz = {};
         Object.keys(AF.spiele).forEach(function (id) { var k = AF.spiele[id].kachel; if (k) { platz[k.platz] = id; } });
         pruef('Kacheln 1-4 belegt', platz[1] === 'alarm' && platz[2] === 'cockpit' && platz[3] === 'waschanlage' && platz[4] === 'stadt', JSON.stringify(platz));
-        pruef('Kachel 5 Baustelle, Kachel 6 frei (grau)', platz[5] === 'baustelle' && !platz[6]);
+        pruef('Kachel 5 Baustelle, Kachel 6 Fahrzeug-Werkstatt', platz[5] === 'baustelle' && platz[6] === 'baukasten');
         // the first frame may come late on a slow (software-rendered) browser: wait for it
         return bis(function () { return bildprobe().streu > 10; }, 3000).then(function (ok) {
             pruef('Startbildschirm ist gemalt', ok, 'Streuung ' + bildprobe().streu.toFixed(0));

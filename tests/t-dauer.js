@@ -5,7 +5,7 @@
     'use strict';
     var AF = window.AF, log = [], schlecht = 0, DT = 1 / 20, SEK = +AF.param('sek', '70'), teil = +AF.param('teil', '1');
     AF.film = true;
-    var fz = AF.cockpitFahrzeuge(), liste = fz.slice((teil - 1) * 6, teil * 6).map(function (id) { return ['cockpit', id]; }).concat(teil === 1 ? [['stadt', 'park'], ['alarm', 'wache']] : teil === 2 ? [['waschanlage', 'dreckig'], ['baustelle', '']] : []);
+    var fz = AF.cockpitFahrzeuge(), liste = fz.slice((teil - 1) * 6, teil * 6).map(function (id) { return ['cockpit', id]; }).concat(teil === 1 ? [['stadt', 'park'], ['alarm', 'wache'], ['baukasten', 'bau']] : teil === 2 ? [['waschanlage', 'dreckig'], ['baustelle', '']] : []);
     // teil 3: can a child that only taps about - never drags, never holds - finish every alarm mission?
     if (teil === 3) {
         ['haus', 'huette', 'tonne', 'katze', 'oma', 'drachen', 'ampel', 'enten', 'hund', 'knie', 'pfote', 'steine', 'aeste', 'auto', 'graben'].forEach(function (id) {

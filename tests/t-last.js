@@ -8,7 +8,7 @@
     ['fill', 'stroke', 'fillRect', 'drawImage', 'clip', 'createLinearGradient', 'createRadialGradient', 'fillText', 'strokeText', 'getImageData', 'save'].forEach(function (n) {
         var alt = P[n]; P[n] = function () { z[n] = (z[n] || 0) + 1; return alt.apply(this, arguments); };
     });
-    var szenen = AF.param('szenen', 'start:;alarm:wache;alarm:haus;alarm:ampel;alarm:hund;cockpit:garage;cockpit:feuerwehr;cockpit:polizei;cockpit:hubschrauber;cockpit:lok;cockpit:regen;waschanlage:dreckig;waschanlage:schaum;waschanlage:lack;stadt:feuerwache;stadt:park;stadt:baustelle;stadt:nacht').split(';');
+    var szenen = AF.param('szenen', 'start:;alarm:wache;alarm:haus;alarm:ampel;alarm:hund;cockpit:garage;cockpit:feuerwehr;cockpit:polizei;cockpit:hubschrauber;cockpit:lok;cockpit:regen;waschanlage:dreckig;waschanlage:schaum;waschanlage:lack;stadt:feuerwache;stadt:park;stadt:baustelle;stadt:nacht;baustelle:;baukasten:bau;baukasten:farbe;baukasten:alles;baukasten:stadt;baukasten:meer;baukasten:suess').split(';');
     var log = [], i = 0;
     function eine() {
         if (i >= szenen.length) { AF.bericht({ fertig: true, ok: !AF.fehler.length, fehler: AF.fehler, log: log }); return; }

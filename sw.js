@@ -1,10 +1,10 @@
 /* AutoFUN - sw.js: offline. The app files are stored at installation; a new version replaces them.
    VERSION, STAND and the list are written by tools\Update-Dateilisten.ps1 - do not edit by hand. */
-var VERSION = '1.4.0';
-var STAND = '17698d5b24';
+var VERSION = '1.5.0';
+var STAND = 'b916a8bc70';
 var KERN = 'autofun-' + VERSION + '-' + STAND;
 var STIMME = 'autofun-stimme';      // the voice files survive app updates: their names carry a checksum
-var STIMMEN = ['stimme/s0-e26b7c76.bin', 'stimme/s1-f1193c9a.bin'];
+var STIMMEN = ['stimme/s0-15fb7ceb.bin', 'stimme/s1-2a15e10c.bin'];
 var LISTE = [
     /* LISTE-ANFANG */
     './',
@@ -24,7 +24,9 @@ var LISTE = [
     'js/nutzung-app.js',
     'js/nutzung.js',
     'js/spiele/alarm.js',
+    'js/spiele/baukasten.js',
     'js/spiele/baustelle.js',
+    'js/spiele/bauteile.js',
     'js/spiele/cockpit.js',
     'js/spiele/stadt.js',
     'js/spiele/waschanlage.js',

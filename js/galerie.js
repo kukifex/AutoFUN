@@ -9,6 +9,23 @@
     var k = W / 1900;
     c.scale(k, k);
     c.lineJoin = 'round'; c.lineCap = 'round';
+    // galerie.html?teile=kabine,dach (or alle) : the parts of the workshop; ?wagen=20 : random vehicles
+    if (AF.param('teile') || AF.param('wagen')) {
+        var B = AF.bau, liste = [], n0 = +AF.param('wagen', '0'), sp0 = +AF.param('spalten', '8'), r;
+        if (n0) { for (r = 0; r < n0; r++) { liste.push(B.zufall()); } }
+        else { (AF.param('teile') === 'alle' ? B.FAECHER : AF.param('teile').split(',')).forEach(function (f) { B.TEILE[f].forEach(function (q) { liste.push([f, q.id]); }); }); }
+        var zb = 1900 / sp0, zh = +AF.param('zh', '0') || zb * 0.85;
+        liste.forEach(function (e, i) {
+            var x = (i % sp0) * zb, y = Math.floor(i / sp0) * zh, z = { t: t + i * 0.13, v: 0.4, rad: t, f: { rumpf: 'pritsche', farbe: '#f77f00', muster: 'keins', fahrer: 'kind', raeder: 'normal' }, a: {} };
+            c.fillStyle = (i + Math.floor(i / sp0)) % 2 ? '#cfe3f3' : '#dcebd6'; c.fillRect(x, y, zb, zh);
+            if (AF.param('aktiv')) { B.FAECHER.forEach(function (f) { z.a[f] = +AF.param('aktiv'); }); }
+            if (n0) { c.save(); c.beginPath(); c.rect(x, y, zb, zh); c.clip(); B.male(c, e, x + zb * 0.52, y + zh * 0.94, zb / 640, z); c.restore(); return; }
+            c.save(); c.beginPath(); c.rect(x, y, zb, zh); c.clip(); B.passend(c, e[0], e[1], x + zb / 2, y + zh / 2 + 6, zb * 0.76, zh * 0.74, z); c.restore();
+            c.fillStyle = '#2b2d42'; c.font = '13px sans-serif'; c.textAlign = 'left'; c.fillText(e.join(' '), x + 5, y + 14);
+        });
+        c.fillStyle = '#c00'; c.font = '16px monospace'; c.fillText(liste.length + ' von ' + B.anzahl() + ' Teilen, ' + B.moeglich() + ' Fahrzeuge  ' + AF.fehler.join(' | '), 10, H / k - 10);
+        return;
+    }
     var POSEN = {
         feuerwehr: [{ licht: t, werfer: 0.3 }, { licht: t + 0.2, scheinwerfer: true }],
         leiter: [{ licht: t }, { licht: t, winkel: 0.9, aus: 0.6, korbPerson: 'oma' }],
