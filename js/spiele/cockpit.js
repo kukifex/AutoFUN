@@ -868,7 +868,7 @@
             s.fx.schritt(dt);
             return;
         }
-        if (s.garage) { s.garage.t += dt; s.fx.schritt(dt); if (s.motor) { s.motor.setze('gas', 0.05); } return; }
+        if (s.garage) { s.garage.t += dt; s.fx.schritt(dt); if (s.motor) { s.motor.setze('gas', 0); } if (s.rotorTon) { s.rotorTon.setze('laut', 0); } if (s.fahrTon) { s.fahrTon.setze('laut', 0); } return; }
         var fz = FZG[s.fz], wt = weltVon(s);
         if (fz.welt === 'luft') { setzeKamera(s); }
         // speed limit from events, traffic and work spots
@@ -917,7 +917,7 @@
         if (s.v > grenze) { s.v = Math.max(grenze, s.v - 26 * dt); }
         s.v = AF.klemm(s.v, 0, fz.vmax);
         var vk = s.v / fz.vmax;
-        if (s.motor) { s.motor.setze('gas', 0.12 + vk * 0.6 + (gas ? 0.25 : 0)); }
+        if (s.motor) { s.motor.setze('gas', vk < 0.03 ? 0 : 0.22 + vk * 0.55 + (gas ? 0.15 : 0)); }
 
         // steering and lanes (wheel vehicles)
         var seitlich = s.lenk * 0.3;
@@ -3700,7 +3700,7 @@
             var lande = s.obj.some(function (o) { return o.typ === 'landeplatz' && (o.phase === 'ueber' || o.phase === 'gelandet'); });
             if (!lande && ziel < 0.12) { ziel = 0.12; }
             s.hoehe = AF.hin(s.hoehe, ziel, dt, 0.9);
-            if (s.rotorTon) { s.rotorTon.setze('tempo', 0.55 + s.v / 14 * 0.3 + (1 - s.hebelWert.hoehe) * 0.15); }
+            if (s.rotorTon) { s.rotorTon.setze('tempo', 0.55 + s.v / 14 * 0.3 + (1 - s.hebelWert.hoehe) * 0.15); s.rotorTon.setze('laut', s.obj.some(function (o) { return o.phase === 'gelandet'; }) ? 0 : 0.35 + AF.klemm(s.v / 14, 0, 1) * 0.55); }
             if (!s.luftWolken) { s.luftWolken = []; }
             if (s.luftWolken.length < 3 && Math.random() < dt * 0.5) { s.luftWolken.push({ x: AF.zz(W * 0.2, W * 0.8), y: AF.zz(HOR + 20, HOR + 120), s: 0.3 }); }
             s.luftWolken = s.luftWolken.filter(function (w) {

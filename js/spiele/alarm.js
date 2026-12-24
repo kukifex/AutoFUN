@@ -1702,7 +1702,7 @@
         f.z.licht = s.zt;
         f.z.rad += f.v * dt / (38 * f.sc);
         f.z.rotor += dt * 40;
-        if (s.loops.motor) { s.loops.motor.setze('gas', AF.klemm(f.v / f.vMax * 0.8, 0.2, 1)); }
+        if (s.loops.motor) { s.loops.motor.setze('gas', AF.klemm(f.v / f.vMax * 0.8, 0, 1)); }
         // traffic
         f.naechstes -= dt;
         if (f.naechstes <= 0 && f.ende === 0) {
@@ -1822,7 +1822,7 @@
             if (f.typ !== 'hubschrauber') { f.z.rad = (f.z.rad || 0) + (f.x - alt) / (38 * f.s); }
             if (m.an >= 1) {
                 m.bereit = true; m.ruhe = 0;
-                if (f.typ !== 'hubschrauber') { ton('quietsch'); if (s.loops.motor) { s.loops.motor.setze('gas', 0.05); } }
+                if (f.typ !== 'hubschrauber') { ton('quietsch'); }
                 stopp(s, 'rueck');
                 if (s.loops.sirene) { var h = s.loops.sirene; delete s.loops.sirene; setTimeout(function () { h.stop(0.8); }, 1200); }
                 sag(m.def.tipp);
@@ -1834,6 +1834,9 @@
         }
         if (FZ.EINSATZ.indexOf(f.typ) >= 0 || f.typ === 'abschlepp' || f.typ === 'bagger') { f.z.licht = s.zt; }
         if (f.typ === 'hubschrauber') { f.z.rotor = (f.z.rotor || 0) + dt * 38; }
+        // the engine fades out while the vehicle rolls to its place; standing = silent, a hovering rotor stays in the background
+        if (s.loops.motor) { s.loops.motor.setze('gas', m.bereit ? 0 : 0.2 + 0.4 * (1 - m.an)); }
+        if (s.loops.heli) { s.loops.heli.setze('laut', m.bereit ? 0.25 : 0.8); }
         A.schritt(s, m, dt);
         himmelSchritt(s, m, dt);
         if (m.erledigt) {

@@ -57,6 +57,12 @@
                 var gut = folge === 'THTH' && tief < 0.05; if (!gut) { schlecht++; }
                 log.push((gut ? 'ok   ' : 'FEHL ') + 'Martinshorn ' + x[0] + ' ' + x[1] + '/' + x[2] + ' Hz: ' + folge + ', darunter ' + (tief * 100).toFixed(1) + ' %');
             });
+            // a standing vehicle makes no engine noise, a driving one does
+            plan.forEach(function (p) {
+                if (p.s !== 'motor' || !p.w) { return; }
+                var m = mess(d, Math.round((p.t + 1) * SR), Math.round((p.t + p.d - 0.6) * SR)), steht = p.w[1] <= 0.2, gut = steht ? m.laut < 0.001 : m.laut > 0.015; if (!gut) { schlecht++; }
+                log.push((gut ? 'ok   ' : 'FEHL ') + 'Motor ' + p.o.art + (steht ? ' steht: still' : ' fährt: zu hören') + ' ' + db(m.laut) + ' dB');
+            });
             AF.bericht({ fertig: true, ok: !AF.fehler.length && !schlecht, fehler: AF.fehler, log: log });
         });
     }).catch(function (e) { AF.bericht({ fertig: true, ok: false, fehler: [String(e && e.stack || e)] }); });

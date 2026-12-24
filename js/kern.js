@@ -3,7 +3,7 @@
 (function () {
     'use strict';
     var AF = window.AF = {
-        VERSION: '1.5.1',
+        VERSION: '1.5.2',
         H: 1000,                // world height in units; world width = H * aspect ratio (s.w)
         fehler: [],
         spiele: {},             // id -> scene definition

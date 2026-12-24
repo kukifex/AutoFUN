@@ -324,7 +324,8 @@
     // each maker gets (ziel gain node, opt) and returns { setze(name, wert), stopp(t), tick(t)? }
     var SCHLEIFE = {
         motor: function (ziel, o) {
-            // art: auto | lkw | bagger | bus | traktor. gas 0..1. A train of combustion pulses (sawtooth plus noise in the
+            // art: auto | lkw | bagger | bus | traktor. gas 0..1; up to 0.2 = standing = SILENT (idling engines got on the parents'
+            // nerves, 2026-12-24), from there it fades in and is at full loudness at 0.8. A train of combustion pulses (sawtooth plus noise in the
             // same rhythm) rings three resonances of the body: the ear hears a deep engine, the energy lies at 200-1500 Hz
             // where a tablet speaker works. Each kind has its own rhythm and body, so it can be told apart with closed eyes.
             var ART = {
@@ -334,15 +335,17 @@
             };
             var a = ART[o.art] || ART.auto, t = ac.currentTime;
             var puls = ac.createOscillator(), mix = ac.createGain(), r = rauschQuelle(), rg = ac.createGain(), rhy = ac.createGain();
+            var still = ac.createGain(); still.gain.value = 0; still.connect(ziel);
             puls.type = 'sawtooth'; mix.gain.value = 1;
             puls.connect(mix);
             rg.gain.value = 0; rhy.gain.value = a.r; puls.connect(rhy); rhy.connect(rg.gain); r.connect(rg); rg.connect(mix);
             var filter = a.koerper.map(function (f, i) {
                 var b = ac.createBiquadFilter(), g = ac.createGain();
                 b.type = 'bandpass'; b.frequency.value = f; b.Q.value = a.q; g.gain.value = [1.5, 1.8, 1.1][i];
-                mix.connect(b); b.connect(g); g.connect(ziel); return b;
+                mix.connect(b); b.connect(g); g.connect(still); return b;
             });
             function gas(g, z) {
+                still.gain.setTargetAtTime(AF.klemm((g - 0.2) / 0.6, 0, 1), z, 0.18);
                 puls.frequency.setTargetAtTime(a.f * (1 + g * a.hub), z, 0.14);
                 filter.forEach(function (b, i) { b.frequency.setTargetAtTime(a.koerper[i] * (1 + g * 0.45), z, 0.14); });
             }
