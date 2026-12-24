@@ -247,7 +247,7 @@
 
         // ---- police ----
         M.box(c, 2030, 400, 380, 240, 6, '#e9eef5');
-        c.fillStyle = '#1d4ed8'; c.fillRect(2033, 403, 374, 30);
+        c.fillStyle = '#005fa3'; c.fillRect(2033, 403, 374, 30);
         c.fillStyle = '#d9f03a'; c.fillRect(2033, 433, 374, 6);
         M.rr(c, 2030, 400, 380, 240, 6); c.lineWidth = 6; c.strokeStyle = M.LINIE; c.stroke();
         M.box(c, 2050, 550, 60, 90, 6, '#3d405b', 5);
@@ -1898,7 +1898,7 @@
         M.box(c, 180, gy - 64, 20, 22, 3, '#bde0fe', 3); M.box(c, 212, gy - 64, 20, 22, 3, '#bde0fe', 3);
         M.box(c, 196, gy - 32, 18, 32, 3, '#8d5524', 3);
         M.box(c, 262, gy - 92, 120, 92, 5, '#e9eef5', 4);
-        c.fillStyle = '#1d4ed8'; c.fillRect(264, gy - 90, 116, 12);
+        c.fillStyle = '#005fa3'; c.fillRect(264, gy - 90, 116, 12);
         M.box(c, 276, gy - 60, 30, 26, 3, '#bde0fe', 3); M.box(c, 320, gy - 60, 48, 60, 3, '#3d405b', 3);
         // road
         M.gehweg(c, 0, w, gy, 14);

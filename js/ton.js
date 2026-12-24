@@ -5,7 +5,7 @@
 (function () {
     'use strict';
     var AF = window.AF, T = AF.ton = {};
-    var ac = null, haupt = null, rauschPuffer = null, schleifen = [];
+    var ac = null, begrenzer = null, haupt = null, rauschPuffer = null, schleifen = [];
 
     function kontext() {
         if (ac) { return ac; }
@@ -13,7 +13,7 @@
         if (!K) { return null; }
         try {
             ac = new K();
-            var komp = ac.createDynamicsCompressor();
+            var komp = begrenzer = ac.createDynamicsCompressor();
             komp.threshold.value = -14; komp.knee.value = 12; komp.ratio.value = 5; komp.attack.value = 0.004; komp.release.value = 0.2;
             haupt = ac.createGain();
             haupt.gain.value = AF.einst.ton ? 0.85 : 0;
@@ -40,6 +40,13 @@
         if (document.hidden) { ac.suspend(); } else if (ac.resume) { ac.resume(); }
     });
     T.bereit = function () { return !!(ac && ac.state === 'running'); };
+    // way out for the voice (stimme.js): past the sound switch and the ducking, only through the limiter
+    var redner = null;
+    T.sprache = function () {
+        var a = kontext(); if (!a) { return null; }
+        if (!redner) { redner = a.createGain(); redner.gain.value = 1.6; redner.connect(begrenzer); }
+        return { ac: a, ziel: redner };
+    };
     T.an = function (ja) {
         AF.einst.ton = !!ja;
         if (haupt) { haupt.gain.setTargetAtTime(ja ? 0.85 : 0, ac.currentTime, 0.05); }
@@ -55,7 +62,7 @@
     // events about -13 dB, touches about -20 dB, loops -17 (siren) to -22 dB (engine).
     var PEGEL = {
         whoosh: 2.6, klick: 2.4, ratsche: 3.2, schrauber: 1.6, glocke: 1.3, klatschen: 3.6, quietsch: 1.3, rueckwarn: 2.2, tor: 3.4, funk: 1.8,
-        blinker: 4, tack: 4, steine: 1.3, spray: 1.7, schnapp: 2.2, sprung: 1.6, miau: 1.7, wuff: 1.9, quak: 2.4, piep: 1.9, kikeriki: 1.7, eis: 2.6,
+        blinker: 4, tack: 4, steine: 1.3, spray: 1.7, schnapp: 2.2, sprung: 1.6, miau: 1.7, wuff: 1.9, quak: 2.4, piep: 1.9, kikeriki: 1.7, eis: 1.0, makrofon: 0.6,
         lachen: 1.5, spritzer: 2.4, knacks: 3, tropf: 1.6, ding: 0.75, dingdong: 0.75, uhr: 0.75, bahnglocke: 0.75, boing: 0.7, hupe: 0.85, muh: 0.9, platsch: 1.3
     };
 
@@ -262,9 +269,16 @@
             huelle(g, t, 0.02, 0.8, 0.15, 0.35);
             o.connect(f); f.connect(g); g.connect(haupt); o.start(t); o.stop(t + 1.05);
         },
-        zugpfeife: function (t) { [523, 659, 784].forEach(function (f) { ton('sawtooth', f, 0, t, 0.9, 0.06, null, 0.05); ton('sine', f, 0, t, 0.9, 0.08, null, 0.05); }); rausch(t, 0.9, 0.06, 'bandpass', 2000, 2000, 1); },
+        // horn of a German electric locomotive: 370 and 660 Hz together (de.wikipedia.org/wiki/Makrofon, read 2026-12-24)
+        makrofon: function (t) { [370, 660].forEach(function (f) { blech(f, t, 1.1, 0.16); blech(f * 1.004, t, 1.1, 0.08); }); },
         bahnglocke: function (t) { var i; for (i = 0; i < 6; i++) { EINZEL.ding(t + i * 0.42, { f: 1500 }); } },
-        eis: function (t) { melodie([[72, 1], [76, 1], [79, 1], [84, 2], [79, 1], [84, 3]], t, 0.13, 'square', 0.07); },   // ice-cream van chime
+        // steam engine: breathy whistle that slides up to its tone
+        zugpfeife: function (t) {
+            [[698, 0.16], [1396, 0.06], [2100, 0.03]].forEach(function (x) { var q = ton('triangle', x[0], 0, t, 1.0, x[1], null, 0.07); q.frequency.setValueAtTime(x[0] * 0.86, t); q.frequency.exponentialRampToValueAtTime(x[0], t + 0.14); q.frequency.setValueAtTime(x[0], t + 0.8); q.frequency.exponentialRampToValueAtTime(x[0] * 0.92, t + 1.0); });
+            rausch(t, 1.0, 0.16, 'bandpass', 1500, 1700, 1.2, null, 0.06);
+        },
+        // the ice-cream man rings his hand bell
+        eis: function (t) { var i; for (i = 0; i < 9; i++) { var z = t + i * 0.13 + (i % 2) * 0.02; [2093, 2093 * 2.41, 2093 * 3.9].forEach(function (f, k) { ton('sine', f, 0, z, 0.45 - k * 0.12, [0.2, 0.07, 0.04][k]); }); } },
         uhr: function (t) { EINZEL.dingdong(t); EINZEL.dingdong(t + 0.8); },
         lachen: function (t) { var i; for (i = 0; i < 4; i++) { ton('triangle', 700 - i * 40, 500 - i * 40, t + i * 0.13, 0.09, 0.2); } },   // "hihihi"
         trommel: function (t) { rausch(t, 0.08, 0.7, 'bandpass', 900, 350, 1); ton('triangle', 420, 130, t, 0.16, 0.45); },
@@ -323,25 +337,37 @@
             };
         },
         sirene: function (ziel, o) {
-            // German two-tone horn ("tatue-tata"). art: feuerwehr | polizei | kranken
-            var paar = { feuerwehr: [440, 587], polizei: [466, 622], kranken: [392, 523] }[o.art || 'feuerwehr'] || [440, 587];
-            var tempo = { feuerwehr: 0.72, polizei: 0.8, kranken: 0.66 }[o.art || 'feuerwehr'] || 0.72;
-            var mitte = (paar[0] + paar[1]) / 2, halb = (paar[1] - paar[0]) / 2;
-            var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; lp.Q.value = 1.5;
-            var lfo = ac.createOscillator(), lg = ac.createGain();
-            lfo.type = 'square'; lfo.frequency.value = tempo; lg.gain.value = halb;
-            lfo.connect(lg);
-            var t = ac.currentTime, osz = [];
-            [[0, 'sawtooth'], [6, 'sawtooth'], [-1200, 'square']].forEach(function (x, i) {
-                var oo = ac.createOscillator(), g = ac.createGain();
-                oo.type = x[1]; oo.frequency.value = mitte; oo.detune.value = x[0];
-                lg.connect(oo.frequency);
-                g.gain.value = i === 2 ? 0.25 : 0.5;
-                oo.connect(g); g.connect(lp); oo.start(t); osz.push(oo);
-            });
-            lfo.start(t);
-            lp.connect(ziel);
-            return { laut: 0.16, setze: function () { }, stopp: function (t2) { osz.forEach(function (x) { x.stop(t2); }); lfo.stop(t2); } };
+            // German two-tone horn (DIN 14610: two tones, a perfect fourth apart, 360-630 Hz). One sequence = low high low high
+            // in 3 s, and it always starts LOW ("ta-tue-ta-ta"). Until 1.3.0 it started high and had a bass tone below: wrong.
+            //   feuerwehr  compressed-air Martin horns: two horns per tone, slightly apart (435/450 and 580/600 Hz) - they beat
+            //   polizei    electronic horn, city signal 410 / 547 Hz
+            //   kranken    electronic horn a' d'' 440 / 587 Hz, the classic pair
+            // Sources (read 2026-12-24): static.rkl.de/A196I8.html (Martin 2297 GM), firefox05c.wordpress.com 2015/02/06,
+            // de.wikipedia.org/wiki/Folgetonhorn, freesound.org/people/Easzy/sounds/883005
+            var A = {
+                feuerwehr: { t: [435, 450], h: [580, 600], luft: true }, polizei: { t: [410], h: [547] }, kranken: { t: [440], h: [587] }
+            }[o.art] || { t: [435, 450], h: [580, 600], luft: true };
+            var profil = A.luft ? [1, 0.95, 0.9, 0.8, 0.62, 0.5, 0.4, 0.32, 0.25, 0.2, 0.15, 0.12, 0.09, 0.07] : [1, 0.4, 0.72, 0.3, 0.5, 0.2, 0.34, 0.14, 0.22, 0.1, 0.14, 0.06, 0.08];
+            var re = new Float32Array(profil.length + 1), im = new Float32Array(profil.length + 1); profil.forEach(function (p, i) { im[i + 1] = p; });
+            var welle = ac.createPeriodicWave(re, im), DAUER = 0.75, naechst = 0, n = 0;
+            var hp = ac.createBiquadFilter(), mitte = ac.createBiquadFilter(), lp = ac.createBiquadFilter();
+            hp.type = 'highpass'; hp.frequency.value = 330; mitte.type = 'peaking'; mitte.frequency.value = A.luft ? 1500 : 1100; mitte.Q.value = 0.8; mitte.gain.value = 5;
+            lp.type = 'lowpass'; lp.frequency.value = A.luft ? 4600 : 3400;
+            hp.connect(mitte); mitte.connect(lp); lp.connect(ziel);
+            function stoss(f, t0) {          // one tone of one horn
+                var x = ac.createOscillator(), g = ac.createGain(), an = A.luft ? 0.045 : 0.012, ab = A.luft ? 0.06 : 0.012;
+                x.setPeriodicWave(welle);
+                if (A.luft) { x.frequency.setValueAtTime(f * 0.965, t0); x.frequency.exponentialRampToValueAtTime(f, t0 + 0.06); } else { x.frequency.setValueAtTime(f, t0); }
+                g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(1 / Math.sqrt(A.t.length), t0 + an);
+                g.gain.setValueAtTime(1 / Math.sqrt(A.t.length), t0 + DAUER - ab * 0.5); g.gain.linearRampToValueAtTime(0.0001, t0 + DAUER + ab * 0.5);
+                x.connect(g); g.connect(hp); x.start(t0); x.stop(t0 + DAUER + 0.08);
+            }
+            function plane(t) {
+                if (!naechst) { naechst = t + 0.02; }
+                while (naechst < t + 0.3) { (n % 2 ? A.h : A.t).forEach(function (f) { stoss(f, naechst); }); n++; naechst += DAUER; }
+            }
+            plane(ac.currentTime);
+            return { laut: 0.21, setze: function () { }, tick: plane, stopp: function () { } };
         },
         wasser: function (ziel, o) {
             var r = rauschQuelle(), hp = ac.createBiquadFilter(), bp = ac.createBiquadFilter(), g = ac.createGain();

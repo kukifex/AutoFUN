@@ -56,11 +56,11 @@
     ];
     // wheels in vehicle units (x, y, r, rim colour) - matches fahrzeuge.js
     var RAEDER = {
-        feuerwehr: [[160, -40, 40], [-135, -40, 40], [-45, -40, 40]], leiter: [[180, -40, 40], [-150, -40, 40], [-60, -40, 40]],
-        polizei: [[108, -32, 32], [-108, -32, 32]], bagger: [[-122, -37, 28, '#8d99ae'], [122, -37, 28, '#8d99ae']],
+        feuerwehr: [[160, -40, 42], [-118, -40, 42]], leiter: [[180, -40, 42], [-132, -40, 42]],
+        polizei: [[110, -33, 34], [-108, -33, 34]], bagger: [[-122, -37, 28, '#8d99ae'], [122, -37, 28, '#8d99ae']],
         kipper: [[175, -38, 38], [-95, -38, 38], [-170, -38, 38]], abschlepp: [[165, -38, 38], [-140, -38, 38]],
         radlader: [[120, -56, 56, '#ffd166'], [-120, -56, 56, '#ffd166']], betonmischer: [[180, -38, 38], [-110, -38, 38], [-180, -38, 38]],
-        muell: [[180, -38, 38], [-130, -38, 38]], bus: [[180, -36, 36], [-170, -36, 36]], kranken: [[140, -34, 34], [-125, -34, 34]],
+        muell: [[180, -38, 38], [-130, -38, 38]], bus: [[190, -36, 37], [-178, -36, 37]], kranken: [[140, -34, 35], [-125, -34, 35]],
         traktor: [[-60, -74, 74, '#ffd166'], [110, -42, 42, '#ffd166']]
     };
     function raeder(f) {
@@ -70,7 +70,7 @@
     // body parts in fixed colours that the spray can paints too (the rest of the body follows z.farbe):
     // 'voll' = takes the chosen colour, 'hell' = a light shade of it (white parts of two-tone vehicles)
     var FESTFARBEN = {
-        kranken: [['#ffffff', 'voll']], polizei: [['#f1f5f9', 'hell']], hubschrauber: [['#f1f5f9', 'hell'], ['#ffffff', 'hell']],
+        kranken: [['#ffffff', 'voll']], polizei: [['#cfd6de', 'hell']], bus: [['#f4f6f8', 'hell']], hubschrauber: [['#cfd6de', 'hell'], ['#ffffff', 'hell']],
         kipper: [['#ffc300', 'voll']], bagger: [['#ffc300', 'voll']]
     };
     var ROTOR = { x: 10, y: -176, r: 34 };     // helicopter: missing rotor blade instead of a wheel

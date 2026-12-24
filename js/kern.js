@@ -3,7 +3,7 @@
 (function () {
     'use strict';
     var AF = window.AF = {
-        VERSION: '1.3.0',
+        VERSION: '1.4.0',
         H: 1000,                // world height in units; world width = H * aspect ratio (s.w)
         fehler: [],
         spiele: {},             // id -> scene definition
@@ -87,6 +87,9 @@
     // ---- report for tools\Test-Seite.ps1 (?bericht=1) ----
     AF.bericht = function (daten) {
         if (AF.param('bericht') !== '1') { return; }
+        if (daten.fertig && AF.stimme && AF.stimme.ohneClip.length) {        // a sentence the device voice would have to speak
+            daten.ok = false; daten.fehler = (daten.fehler || []).concat('Ohne Stimm-Clip (tools/stimme/Build-Stimme.ps1): ' + AF.stimme.ohneClip.join(' | '));
+        }
         try {
             var x = new XMLHttpRequest();
             x.open('POST', '/_bericht', true);

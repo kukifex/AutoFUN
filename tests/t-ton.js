@@ -16,6 +16,7 @@
         ['sirene', { art: 'polizei' }], ['sirene', { art: 'kranken' }]];
     SCHL.forEach(function (n) { plan.push({ s: n, t: t, d: FS, w: { hydraulik: ['wert', 1], buerste: ['tempo', 1], wasser: ['staerke', 1] }[n] }); t += FS; });
     extra.forEach(function (x) { plan.push({ s: x[0], o: x[1], w: x[2] ? [x[2], x[3]] : null, t: t, d: FS }); t += FS; });
+    plan.push({ s: 'sirene', o: { art: 'feuerwehr' }, t: t, d: FS }); t += FS;
     var off = new OfflineAudioContext(1, Math.ceil((t + 0.5) * SR), SR);
     Object.defineProperty(off, 'state', { get: function () { return 'running'; } });
     window.AudioContext = function () { return off; };
@@ -47,7 +48,16 @@
                 var a = Math.round(p.t * SR), e = Math.round((p.t + p.d) * SR), m = mess(d, a, e), m2 = mess(g, a, e);
                 return (p.n || '~' + p.s) + (p.o ? JSON.stringify(p.o) : '') + (p.w ? '[' + p.w + ']' : '') + ' | ' + db(m.sp) + ' | ' + db(m.laut) + ' | ' + db(m2.laut) + ' | ' + m.dauer.toFixed(2);
             });
-            AF.bericht({ fertig: true, ok: !AF.fehler.length, fehler: AF.fehler, log: log });
+            // sirens as in Germany: low tone first, then a fourth up, 0.75 s each; nothing below the low tone
+            function staerke(f, t0, dauer) { var a = Math.round(t0 * SR), n = Math.round(dauer * SR), w = 2 * Math.PI * f / SR, re = 0, im = 0, i; for (i = 0; i < n; i++) { var h = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n); re += d[a + i] * h * Math.cos(w * i); im += d[a + i] * h * Math.sin(w * i); } return 2 * Math.sqrt(re * re + im * im) / n; }
+            var schlecht = 0;
+            [['feuerwehr', 435, 580], ['polizei', 410, 547], ['kranken', 440, 587]].forEach(function (x) {
+                var p = plan.filter(function (q) { return q.s === 'sirene' && q.o && q.o.art === x[0]; })[0], folge = '', tief = 0, k;
+                for (k = 0; k < 4; k++) { var z = p.t + 0.02 + k * 0.75 + 0.2, a = staerke(x[1], z, 0.4), b = staerke(x[2], z, 0.4); folge += a > 3 * b ? 'T' : b > 3 * a ? 'H' : '?'; tief = Math.max(tief, staerke(x[1] / 2, z, 0.4) / Math.max(a, b)); }
+                var gut = folge === 'THTH' && tief < 0.05; if (!gut) { schlecht++; }
+                log.push((gut ? 'ok   ' : 'FEHL ') + 'Martinshorn ' + x[0] + ' ' + x[1] + '/' + x[2] + ' Hz: ' + folge + ', darunter ' + (tief * 100).toFixed(1) + ' %');
+            });
+            AF.bericht({ fertig: true, ok: !AF.fehler.length && !schlecht, fehler: AF.fehler, log: log });
         });
     }).catch(function (e) { AF.bericht({ fertig: true, ok: false, fehler: [String(e && e.stack || e)] }); });
 })();

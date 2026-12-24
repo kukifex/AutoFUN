@@ -190,6 +190,18 @@
             [[-50, -125], [30, -150], [-10, -185], [55, -110], [-30, -160]].forEach(function (p) { M.kreis(c, x + p[0] * s, y + p[1] * s, 9 * s, '#e63946', lw * 0.6); });
         }
     };
+    // German pillar hydrant: slim column, grey below, red jacket and cap, one outlet on each side
+    M.hydrant = function (c, x, y, s) {
+        c.save(); c.translate(x, y); c.scale(s, s);
+        M.box(c, -20, -8, 40, 10, 3, '#6c757d', 4);
+        M.box(c, -11, -58, 22, 52, 4, '#adb5bd', 4);
+        [-1, 1].forEach(function (k) { M.box(c, k < 0 ? -30 : 10, -80, 20, 15, 4, '#ced4da', 4); });
+        M.box(c, -15, -112, 30, 62, 8, '#d3222f', 4);
+        c.fillStyle = '#ffffff'; c.fillRect(-13, -92, 26, 6);
+        c.beginPath(); c.arc(0, -110, 15, Math.PI, Math.PI * 2); c.closePath(); M.fuell(c, '#d3222f', 4);
+        M.box(c, -5, -133, 10, 11, 2, '#8d99ae', 3);
+        c.restore();
+    };
     M.busch = function (c, x, y, s, farbe) {
         var k = [[x - 30 * s, y - 22 * s, 28 * s], [x, y - 36 * s, 34 * s], [x + 32 * s, y - 20 * s, 26 * s]], f = farbe || '#3f9e45';
         c.save(); c.beginPath(); c.rect(x - 80 * s, y - 90 * s, 160 * s, 90 * s); c.clip();      // flat bottom on the ground
@@ -337,13 +349,10 @@
             c.beginPath(); c.arc(x, y - r * 0.25, r * 1.02, Math.PI, TAU); c.closePath(); M.fuell(c, '#ffc300', lw);
             M.ellipse(c, x, y - r * 0.25, r * 1.25, r * 0.16, '#ffc300', lw);
             M.box(c, x - r * 0.12, y - r * 1.22, r * 0.24, r * 0.9, r * 0.1, '#ffd84d', 0);
-        } else if (art === 'sani') {
-            c.beginPath(); c.arc(x, y - r * 0.3, r * 1.0, Math.PI, TAU); c.closePath(); M.fuell(c, '#e63946', lw);
-            M.ellipse(c, x + r * 0.4, y - r * 0.32, r * 0.8, r * 0.13, '#e63946', lw * 0.8);
         } else if (art === 'koch') {
             M.box(c, x - r * 0.8, y - r * 1.75, r * 1.6, r * 1.1, r * 0.5, '#fff', lw);
             M.box(c, x - r * 0.9, y - r * 0.8, r * 1.8, r * 0.35, r * 0.1, '#fff', lw);
-        } else if (art === 'kind' || art === 'mann') {
+        } else if (art === 'kind' || art === 'mann' || art === 'sani') {          // German paramedics wear no cap
             c.beginPath(); c.arc(x, y - r * 0.1, r * 1.02, Math.PI * 1.05, Math.PI * 1.95); c.quadraticCurveTo(x, y - r * 0.6, x - r * 1.0, y - r * 0.35); c.closePath();
             M.fuell(c, art === 'kind' ? '#8d5524' : '#3d2c1e', lw);
         }

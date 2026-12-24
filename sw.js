@@ -1,8 +1,10 @@
 /* AutoFUN - sw.js: offline. The app files are stored at installation; a new version replaces them.
    VERSION, STAND and the list are written by tools\Update-Dateilisten.ps1 - do not edit by hand. */
-var VERSION = '1.3.0';
-var STAND = 'ce4ffe09b0';
+var VERSION = '1.4.0';
+var STAND = '17698d5b24';
 var KERN = 'autofun-' + VERSION + '-' + STAND;
+var STIMME = 'autofun-stimme';      // the voice files survive app updates: their names carry a checksum
+var STIMMEN = ['stimme/s0-e26b7c76.bin', 'stimme/s1-f1193c9a.bin'];
 var LISTE = [
     /* LISTE-ANFANG */
     './',
@@ -30,18 +32,29 @@ var LISTE = [
     'js/stimme.js',
     'js/ton.js',
     'kukifex.json',
-    'manifest.webmanifest'
+    'manifest.webmanifest',
+    'stimme/index.js'
     /* LISTE-ENDE */
 ];
 
 self.addEventListener('install', function (ev) {
     ev.waitUntil(caches.open(KERN).then(function (c) { return c.addAll(LISTE.map(function (u) { return new Request(u, { cache: 'reload' }); }));   // past the browser cache: never mix files of two versions
-    }).then(function () { return self.skipWaiting(); }));
+    }).then(stimmeHolen).then(function () { return self.skipWaiting(); }));
 });
+// fetch missing voice files, drop old ones; if one fails it comes with its first use
+function stimmeHolen() {
+    return caches.open(STIMME).then(function (c) {
+        return c.keys().then(function (da) {
+            var hat = da.map(function (r) { return new URL(r.url).pathname.replace(/^.*\/(stimme\/)/, '$1'); });
+            return Promise.all(da.filter(function (r, i) { return STIMMEN.indexOf(hat[i]) < 0; }).map(function (r) { return c.delete(r); }).concat(
+                STIMMEN.filter(function (s) { return hat.indexOf(s) < 0; }).map(function (s) { return c.add(s).catch(function () { /* later */ }); })));
+        });
+    }).catch(function () { /* works without */ });
+}
 self.addEventListener('activate', function (ev) {
     ev.waitUntil(caches.keys().then(function (namen) {
         return Promise.all(namen.map(function (n) {
-            if (n !== KERN && n.indexOf('autofun-') === 0) { return caches.delete(n); }
+            if (n !== KERN && n !== STIMME && n.indexOf('autofun-') === 0) { return caches.delete(n); }
         }));
     }).then(function () { return self.clients.claim(); }));
 });
@@ -55,7 +68,7 @@ self.addEventListener('fetch', function (ev) {
         return fetch(anfrage).then(function (antwort) {
             if (antwort && antwort.status === 200 && antwort.type === 'basic') {
                 var kopie = antwort.clone();
-                caches.open(KERN).then(function (c) { c.put(anfrage, kopie); });
+                caches.open(/\/stimme\/[^/]+\.bin$/.test(url.pathname) ? STIMME : KERN).then(function (c) { c.put(anfrage, kopie); });
             }
             return antwort;
         });

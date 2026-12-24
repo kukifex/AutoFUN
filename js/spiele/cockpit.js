@@ -466,7 +466,7 @@
             neu: function (s, P) { obj(s, 'schild', P - 14, 1.3, { art: 'zug' }); return obj(s, 'bahn', P, 0, { phase: 'offen', schranke: 0, zugX: 4, halt: 4.5 }); },
             schritt: function (s, o, dt) {
                 if (o.phase === 'offen' && o.d < 24) { o.phase = 'zu'; o.zeit = 0; AF.ton.spiel('bahnglocke'); AF.stimme.sag('Ein Zug kommt! Wir warten.', { vorrang: true }); }
-                if (o.phase === 'zu') { o.zeit += dt; o.schranke = AF.klemm(o.zeit / 1.5, 0, 1); if (o.zeit > 2.2) { o.phase = 'zug'; o.zugX = 4.5; s.zugTon = AF.ton.schleife('zug'); AF.ton.spiel('zugpfeife'); } }
+                if (o.phase === 'zu') { o.zeit += dt; o.schranke = AF.klemm(o.zeit / 1.5, 0, 1); if (o.zeit > 2.2) { o.phase = 'zug'; o.zugX = 4.5; s.zugTon = AF.ton.schleife('zug'); AF.ton.spiel('makrofon'); } }
                 if (o.phase === 'zug') { o.zugX -= 2.4 * dt; if (o.zugX < -12) { o.phase = 'auf'; o.zeit = 0; stopp(s, 'zugTon'); } }
                 if (o.phase === 'auf') { o.zeit += dt; o.schranke = 1 - AF.klemm(o.zeit / 1.2, 0, 1); if (o.zeit > 1.3) { o.phase = 'fertig'; AF.stimme.sag('Tschüss, Zug!'); feierKlein(s); } }
             },
@@ -702,7 +702,7 @@
                     if (n) { n.weg = Math.min(1, n.weg + dt * 1.1); if (n.weg >= 1) { s.fahrgaeste++; AF.ton.spiel('plopp'); } }
                     else { o.phase = 'zu'; AF.stimme.sag('Alle eingestiegen! Türen zu!', { vorrang: true }); zeige(s, 'tuer', 4); }
                 }
-                if (o.phase === 'zu') { if (s.tuer < 0.1) { o.phase = 'fertig'; AF.ton.spiel('zugpfeife'); feierKlein(s); AF.stimme.sag('Abfahrt!'); zeige(s, 'hebel', 3); } else { erinnern(s, o, dt, 'Mach die Türen zu!', 'tuer'); } }
+                if (o.phase === 'zu') { if (s.tuer < 0.1) { o.phase = 'fertig'; AF.ton.spiel('makrofon'); feierKlein(s); AF.stimme.sag('Abfahrt!'); zeige(s, 'hebel', 3); } else { erinnern(s, o, dt, 'Mach die Türen zu!', 'tuer'); } }
             },
             blockiert: nichtFertig
         }
@@ -1941,12 +1941,9 @@
             if (o.staerke > 0) { M.feuer(c, 0, o.art === 'tonne' ? -78 : -70, 1.1, s.t + o.P, o.staerke); }
         },
         hydrant: function (c, o, s) {
-            M.box(c, -20, -70, 40, 70, 10, '#e63946');
-            M.ellipse(c, 0, -72, 26, 10, '#c1121f', 4);
-            M.box(c, -34, -50, 68, 16, 6, '#c1121f', 4);
-            M.kreis(c, 0, -82, 9, '#adb5bd', 3);
+            M.hydrant(c, 0, 0, 0.95);
             if (o.phase === 'tanken') {
-                c.beginPath(); c.moveTo(o.x > 0 ? -30 : 30, -42); c.quadraticCurveTo((o.x > 0 ? -1 : 1) * 140, -10 + Math.sin(s.t * 8) * 6, (o.x > 0 ? -1 : 1) * 220, 60);
+                c.beginPath(); c.moveTo(o.x > 0 ? -28 : 28, -69); c.quadraticCurveTo((o.x > 0 ? -1 : 1) * 140, -10 + Math.sin(s.t * 8) * 6, (o.x > 0 ? -1 : 1) * 220, 60);
                 c.lineWidth = 14; c.strokeStyle = '#2b2d42'; c.stroke(); c.lineWidth = 8; c.strokeStyle = '#f1f3f5'; c.stroke();
             }
         },
@@ -2158,6 +2155,10 @@
         }
         c.restore();
     }
+    function kennzeichen(c, y, b) {         // EU number plate: white with the blue field on the left
+        M.box(c, -b / 2, y, b, 7.5, 1.5, '#ffffff', 1.5); c.fillStyle = '#003399'; c.fillRect(-b / 2 + 1, y + 1, 3.4, 5.5);
+        c.fillStyle = '#2b2d42'; c.fillRect(-b / 2 + 6.5, y + 2.4, b * 0.2, 2.6); c.fillRect(-b / 2 + 8 + b * 0.24, y + 2.4, b * 0.3, 2.6);
+    }
     function maleHeck(c, a, s) {
         var hb = a.huepf > 0 ? Math.max(0, Math.sin(AF.klemm((s.t - a.huepf) / 0.4, 0, 1) * Math.PI)) * 14 : 0;
         var nacht = nachtWert(s) || s.tunnelDrin, f = a.farbe, bw, bh;
@@ -2169,16 +2170,18 @@
             M.box(c, -bw / 2, -26, bw, 22, 6, f, 3.5);
             c.beginPath(); c.moveTo(-bw / 2 + 4, -26); c.lineTo(-bw / 2 + 10, -42); c.lineTo(bw / 2 - 10, -42); c.lineTo(bw / 2 - 4, -26); c.closePath(); M.fuell(c, f, 3.5);
             M.poly(c, [-bw / 2 + 11, -28, -bw / 2 + 15, -39, bw / 2 - 15, -39, bw / 2 - 11, -28], '#bde0fe', 2.5);
-            M.box(c, -9, -18, 18, 7, 2, '#ffffff', 1.5);
+            if (f === AF.fz.TAXI) { M.box(c, -11, -49, 22, 8, 2, '#ffd23f', 2); M.text(c, 'TAXI', 0, -44.6, 6.5, '#2b2d42'); }
+            kennzeichen(c, -18, 24);
             ruecklicht(c, -bw / 2 + 6, -19, nacht); ruecklicht(c, bw / 2 - 6, -19, nacht);
         } else if (a.typ === 'bus') {
             bw = 74; bh = 92;
             M.box(c, -bw / 2 + 6, -10, 14, 12, 3, '#2b2d42', 0); M.box(c, bw / 2 - 20, -10, 14, 12, 3, '#2b2d42', 0);
-            M.box(c, -bw / 2, -bh, bw, bh - 4, 8, '#ffd23f', 3.5);
+            M.box(c, -bw / 2, -bh, bw, bh - 4, 8, '#f4f6f8', 3.5);
+            M.box(c, -bw / 2 + 2, -46, bw - 4, 40, 5, '#00897b', 0);
             M.box(c, -bw / 2 + 8, -bh + 10, bw - 16, 34, 5, '#bde0fe', 2.5);
             M.kopf(c, -12, -bh + 32, 8, 'kind'); M.kopf(c, 14, -bh + 32, 8, 'oma');
-            c.fillStyle = '#2a9d8f'; c.fillRect(-bw / 2 + 2, -38, bw - 4, 6);
-            M.box(c, -10, -24, 20, 8, 2, '#ffffff', 1.5);
+            M.box(c, -9, -44, 18, 12, 2, '#15171f', 1.5); M.text(c, '5', 0, -37.5, 11, '#ffb703');
+            kennzeichen(c, -22, 24);
             ruecklicht(c, -bw / 2 + 7, -20, nacht); ruecklicht(c, bw / 2 - 7, -20, nacht);
         } else {
             bw = 72; bh = 88;
@@ -2186,7 +2189,7 @@
             M.box(c, -bw / 2, -bh, bw, bh - 12, 4, '#f1f3f5', 3.5);
             M.linie(c, 0, -bh + 4, 0, -16, '#adb5bd', 2.5);
             c.fillStyle = f; c.fillRect(-bw / 2 + 2, -bh + 2, bw - 4, 10);
-            M.box(c, -bw / 2, -18, bw, 10, 2, '#495057', 2.5);
+            M.box(c, -bw / 2, -18, bw, 10, 2, '#495057', 2.5); kennzeichen(c, -17, 24);
             ruecklicht(c, -bw / 2 + 7, -13, nacht); ruecklicht(c, bw / 2 - 7, -13, nacht);
         }
     }
@@ -2946,9 +2949,9 @@
             L.nav = { x: (cols[0] + cols[3]) / 2, y: 642, w: 3 * 118 + 96, h: 104 };
             L.gas = { x: cols[0] - 120, y: 905, w: 88, h: 150 };
             L.bremse = { x: L.gas.x - 102, y: 915, w: 88, h: 124 };
-            L.rad = { x: Math.max(290, (150 + L.bremse.x - 50) / 2), y: 868, r: 122, stil: 'auto', nabe: '#1d4ed8', zeichen: 'stern', marke: '#1d4ed8' };
+            L.rad = { x: Math.max(290, (150 + L.bremse.x - 50) / 2), y: 868, r: 122, stil: 'auto', nabe: '#005fa3', zeichen: 'stern', marke: '#005fa3' };
             L.tacho = { x: L.rad.x, y: 640, r: 46 };
-            kn(s, 'sirene', cols[0], 775, 52, 'sirene', '#1d4ed8', 'toggle');
+            kn(s, 'sirene', cols[0], 775, 52, 'sirene', '#005fa3', 'toggle');
             kn(s, 'licht', cols[1], 775, 52, 'licht', '#f4a261', 'toggle');
             kn(s, 'wischer', cols[2], 775, 52, 'wischer', '#4361ee', 'toggle');
             kn(s, 'radio', cols[3], 775, 52, 'note', '#9b5de5');
@@ -2967,8 +2970,8 @@
             var g = c.createLinearGradient(0, y0, 0, FUSS); g.addColorStop(0, '#dfe6ee'); g.addColorStop(1, '#b8c4d2');
             c.fillStyle = g; c.fill(); c.lineWidth = 6; c.strokeStyle = M.LINIE; c.stroke();
             c.save(); c.clip();
-            c.fillStyle = '#1d4ed8'; c.beginPath(); c.moveTo(W * 0.28, FUSS + 10); c.lineTo(W * 0.42, y0 + 10); c.lineTo(W * 0.5, y0 + 4); c.lineTo(W * 0.4, FUSS + 10); c.fill();
-            c.fillStyle = '#d9f03a'; c.beginPath(); c.moveTo(W * 0.42, FUSS + 10); c.lineTo(W * 0.51, y0 + 4); c.lineTo(W * 0.54, y0 + 4); c.lineTo(W * 0.46, FUSS + 10); c.fill();
+            c.fillStyle = '#005fa3'; c.beginPath(); c.moveTo(W * 0.28, FUSS + 10); c.lineTo(W * 0.42, y0 + 10); c.lineTo(W * 0.5, y0 + 4); c.lineTo(W * 0.4, FUSS + 10); c.fill();
+            c.fillStyle = '#e6f032'; c.beginPath(); c.moveTo(W * 0.42, FUSS + 10); c.lineTo(W * 0.51, y0 + 4); c.lineTo(W * 0.54, y0 + 4); c.lineTo(W * 0.46, FUSS + 10); c.fill();
             if (blinkt(s)) { var rg = c.createRadialGradient(W * 0.5, y0 + 50, 5, W * 0.5, y0 + 50, 300); rg.addColorStop(0, 'rgba(60,120,255,.75)'); rg.addColorStop(1, 'rgba(60,120,255,0)'); c.fillStyle = rg; c.fillRect(0, y0 - 40, W, FUSS - y0 + 60); }
             c.restore();
             if (s.kelleHoch > 0.02) {
@@ -2993,7 +2996,7 @@
         statisch: function (s, c, W) {
             var L = s.L;
             panelRund(c, W, FUSS, '#3d405b', '#212529');
-            c.fillStyle = '#1d4ed8'; c.fillRect(0, FUSS + 46, W, 8);
+            c.fillStyle = '#005fa3'; c.fillRect(0, FUSS + 46, W, 8);
             haube(c, L, 80, '#16161d', FUSS + 6);
             M.box(c, L.nav.x - L.nav.w / 2 - 18, L.nav.y - L.nav.h / 2 - 14, L.nav.w + 36, 400, 22, '#2b2d42', 6);
             M.box(c, L.kelle.x - 110, L.kelle.y - 110, 220, 240, 30, '#16161d', 5);
@@ -4121,7 +4124,7 @@
             for (var i = 0; i < 3; i++) { M.box(c, fp.x - 54, fp.y + 22 + i * 10 + w, 108 - i * 20, 5, 2, '#adb5bd', 0); }
         },
         knopf: function (s, id) {
-            if (id === 'pfeife') { AF.ton.spiel('zugpfeife'); hupWirkung(s); return true; }
+            if (id === 'pfeife') { AF.ton.spiel('makrofon'); hupWirkung(s); return true; }
             if (id === 'glocke') { AF.ton.spiel('bahnglocke'); return true; }
             if (id === 'weicheL' || id === 'weicheR') {
                 var wahl = id === 'weicheL' ? 'L' : 'R', w = null;

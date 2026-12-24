@@ -1993,7 +1993,7 @@
         s.buchten.forEach(function (b) { c.fillRect(b.x + 6, BODEN + 14, 8, 90); c.fillRect(b.x + b.w - 14, BODEN + 14, 8, 90); });
         // hydrant and the station dog on the apron
         var hx = 70, hy = 992;
-        M.box(c, hx - 18, hy - 70, 36, 70, 10, '#e63946'); M.box(c, hx - 28, hy - 52, 56, 14, 6, '#c1121f'); M.kreis(c, hx, hy - 74, 14, '#c1121f');
+        M.hydrant(c, hx, hy, 0.85);
         var H2 = s.hund;
         M.hund(c, H2.x, 990 - (s.zt - H2.bell < 0.5 ? Math.sin((s.zt - H2.bell) / 0.5 * Math.PI) * 30 : 0), 0.85, { t: s.zt - H2.bell < 1.2 ? s.zt * 2 : 0.3, blick: -1, mundAuf: s.zt - H2.bell < 0.6, farbe: '#f1f3f5', halsband: '#e63946' });
         // moving vehicle

@@ -28,8 +28,8 @@
     FZ.NAME = { feuerwehr: 'Feuerwehr', leiter: 'Drehleiter', polizei: 'Polizei', kranken: 'Krankenwagen', bagger: 'Bagger', kipper: 'Kipplaster',
         abschlepp: 'Abschleppwagen', radlader: 'Radlader', betonmischer: 'Betonmischer', muell: 'Müllauto', hubschrauber: 'Hubschrauber', auto: 'Auto', bus: 'Bus', traktor: 'Traktor' };
     FZ.mass = {
-        feuerwehr: { l: -235, r: 240, o: -235 }, leiter: { l: -265, r: 268, o: -225 }, polizei: { l: -178, r: 180, o: -172 },
-        kranken: { l: -205, r: 205, o: -232 }, bagger: { l: -180, r: 420, o: -330 }, kipper: { l: -220, r: 240, o: -215 },
+        feuerwehr: { l: -235, r: 240, o: -235 }, leiter: { l: -265, r: 268, o: -225 }, polizei: { l: -182, r: 184, o: -188 },
+        kranken: { l: -208, r: 222, o: -250 }, bagger: { l: -180, r: 420, o: -330 }, kipper: { l: -220, r: 240, o: -215 },
         abschlepp: { l: -250, r: 232, o: -230 }, radlader: { l: -200, r: 260, o: -295 }, betonmischer: { l: -230, r: 245, o: -245 },
         muell: { l: -230, r: 240, o: -245 }, hubschrauber: { l: -250, r: 215, o: -175 }, auto: { l: -165, r: 168, o: -140 },
         bus: { l: -275, r: 278, o: -250 }, traktor: { l: -120, r: 150, o: -225 }
@@ -86,6 +86,19 @@
         M.fuell(c, an ? M.ton(farbe, 0.55) : M.ton(farbe, -0.1), 4);
         M.box(c, x - 19, y - 2, 38, 8, 3, '#555b6e', 3);
     }
+    // flat light bar of today's patrol cars and ambulances: two blue halves flash in turn
+    function lichtbalken(c, x, y, b, z) {
+        [-1, 1].forEach(function (seite, i) {
+            var an = z.licht != null && z.licht !== false && Math.sin((+z.licht) * 12.5 + i * Math.PI) > 0, mx = x + seite * b * 0.27;
+            if (an) {
+                var g = c.createRadialGradient(mx, y, 2, mx, y, 72);
+                g.addColorStop(0, 'rgba(30,107,255,.75)'); g.addColorStop(1, 'rgba(30,107,255,0)');
+                c.fillStyle = g; c.beginPath(); c.arc(mx, y, 72, 0, TAU); c.fill();
+            }
+            M.box(c, seite < 0 ? x - b / 2 : x + 5, y - 9, b / 2 - 5, 17, 7, an ? '#a9c8ff' : '#1558d6', 4);
+        });
+        M.box(c, x - 9, y - 7, 18, 14, 3, '#dfe6ee', 3);
+    }
     function scheinwerfer(c, x, y, z, gross) {
         var r = gross ? 13 : 10;
         if (z.scheinwerfer) {
@@ -130,30 +143,34 @@
     // ---------- vehicles (local units, ground y = 0, facing right) ----------
     var MAL = {};
 
+    // Look of the emergency vehicles: Germany. Fire: red RAL 3000 with white, two axles, roller shutters,
+    // FEUERWEHR / 112. Police: estate car in silver and traffic blue (RAL 5017) with a neon yellow line. Ambulance: box body
+    // on a van, white with bright red and bright yellow. '#fffffe' = white lettering the paint shop must not colour.
+    var NEON = '#e6f032';
     MAL.feuerwehr = function (c, z) {
-        var rot = z.farbe || '#d62828', f = z.federn || 0;
-        radkasten(c, 160, -40, 40); radkasten(c, -135, -40, 40);
+        var rot = z.farbe || '#c8202a', f = z.federn || 0;
+        radkasten(c, 160, -40, 42); radkasten(c, -118, -40, 42);
         c.save(); c.translate(0, f);
         chassis(c, -225, 225, -30);
-        // body with roller shutters
-        M.box(c, -228, -190, 335, 152, 12, rot);
-        [-212, -112, -12].forEach(function (x) {
-            M.box(c, x, -176, 88, 100, 6, '#e9ecef', 4);
+        M.box(c, -228, -196, 335, 158, 10, rot);
+        schrift(c, 'FEUERWEHR', -60, -179, 25, '#fffffe');
+        [-214, -108, -2].forEach(function (x) {            // aluminium roller shutters with a bar handle
+            M.box(c, x, -162, 96, 84, 5, '#e4e8ec', 4);
             c.strokeStyle = '#b8c0c8'; c.lineWidth = 3;
-            for (var y = -166; y < -78; y += 12) { c.beginPath(); c.moveTo(x + 4, y); c.lineTo(x + 84, y); c.stroke(); }
-            M.box(c, x + 34, -86, 20, 7, 3, '#8d99ae', 0);
+            for (var y = -152; y < -90; y += 11) { c.beginPath(); c.moveTo(x + 4, y); c.lineTo(x + 92, y); c.stroke(); }
+            M.box(c, x + 26, -89, 44, 6, 3, '#6c757d', 0);
         });
-        streifen(c, -226, -66, 333, 12, '#ffffff');
-        lkwKabine(c, z, 108, 232, -205, -38, rot, 'feuerwehr');
-        streifen(c, 109, -66, 122, 12, '#ffffff');
-        stossstange(c, 214, -32, 26);
+        lkwKabine(c, z, 108, 232, -208, -38, rot, 'feuerwehr');
+        schrift(c, '112', 176, -104, 24, '#fffffe');
+        streifen(c, -226, -70, 456, 11, '#fffffe'); streifen(c, -226, -59, 456, 6, NEON);
+        M.linie(c, 108, -200, 108, -40, L, 5);
+        M.box(c, 206, -52, 36, 22, 6, '#f1f3f5', 4);        // white bumper
         scheinwerfer(c, 228, -88, z, true);
         ruecklicht(c, -226, -110);
-        // ladder on the roof
-        M.box(c, -205, -206, 300, 12, 4, '#adb5bd', 4);
+        // aluminium ladder on the roof
+        M.box(c, -205, -212, 290, 12, 4, '#ced4da', 4);
         c.strokeStyle = L; c.lineWidth = 3;
-        for (var x = -195; x < 90; x += 22) { c.beginPath(); c.moveTo(x, -206); c.lineTo(x, -194); c.stroke(); }
-        // water cannon
+        for (var x = -195; x < 80; x += 22) { c.beginPath(); c.moveTo(x, -212); c.lineTo(x, -200); c.stroke(); }
         if (z.werfer != null) {
             var p = FZ.punkt('feuerwehr', 'werferFuss', z);
             M.box(c, p.x - 18, p.y - 4, 36, 18, 6, '#adb5bd', 4);
@@ -161,22 +178,24 @@
             M.box(c, -6, -8, 62, 16, 6, '#ced4da', 4); M.box(c, 52, -10, 14, 20, 4, '#868e96', 4);
             c.restore();
         }
-        blaulicht(c, 128, -205, z, 0); blaulicht(c, 212, -205, z, 1);
+        blaulicht(c, 132, -208, z, 0); blaulicht(c, 206, -208, z, 1);
         c.restore();
-        rad(c, 160, -40, 40, z.rad || 0); rad(c, -135, -40, 40, z.rad || 0); rad(c, -45, -40, 40, z.rad || 0);
+        rad(c, 160, -40, 42, z.rad || 0); rad(c, -118, -40, 42, z.rad || 0);
     };
 
     MAL.leiter = function (c, z) {
-        var rot = z.farbe || '#c1121f', f = z.federn || 0;
-        radkasten(c, 180, -40, 40); radkasten(c, -150, -40, 40); radkasten(c, -60, -40, 40);
+        var rot = z.farbe || '#c8202a', f = z.federn || 0;
+        radkasten(c, 180, -40, 42); radkasten(c, -132, -40, 42);
         c.save(); c.translate(0, f);
         chassis(c, -250, 250, -30);
         M.box(c, -258, -140, 400, 102, 10, rot);
-        [-240, -150, -60, 30].forEach(function (x) { M.box(c, x, -126, 74, 62, 6, '#e9ecef', 4); M.box(c, x + 27, -74, 20, 6, 3, '#8d99ae', 0); });
-        streifen(c, -256, -56, 396, 10, '#ffffff');
+        [-242, -158, 56].forEach(function (x) { M.box(c, x, -128, 72, 50, 5, '#e4e8ec', 4); M.box(c, x + 18, -88, 36, 5, 2, '#6c757d', 0); });
+        schrift(c, 'FEUERWEHR', -14, -103, 21, '#fffffe');
         lkwKabine(c, z, 136, 262, -200, -38, rot, 'feuerwehr');
-        streifen(c, 137, -56, 124, 10, '#ffffff');
-        stossstange(c, 244, -32, 26);
+        schrift(c, '112', 204, -98, 24, '#fffffe');
+        streifen(c, -256, -68, 516, 11, '#fffffe'); streifen(c, -256, -57, 516, 6, NEON);
+        M.linie(c, 136, -192, 136, -40, L, 5);
+        M.box(c, 236, -52, 36, 22, 6, '#f1f3f5', 4);
         scheinwerfer(c, 258, -86, z, true);
         ruecklicht(c, -256, -100);
         // turntable
@@ -205,82 +224,77 @@
             [-20, 0, 20].forEach(function (d) { c.beginPath(); c.moveTo(k.x + d, k.y - 44); c.lineTo(k.x + d, k.y - 2); c.stroke(); });
         }
         c.restore();
-        rad(c, 180, -40, 40, z.rad || 0); rad(c, -150, -40, 40, z.rad || 0); rad(c, -60, -40, 40, z.rad || 0);
+        rad(c, 180, -40, 42, z.rad || 0); rad(c, -132, -40, 42, z.rad || 0);
     };
 
     MAL.polizei = function (c, z) {
-        var f = z.federn || 0, blau = z.farbe || '#1d4ed8';
-        radkasten(c, 108, -32, 32); radkasten(c, -108, -32, 32);
+        var f = z.federn || 0, blau = z.farbe || '#005fa3';
+        function karosse() {
+            c.beginPath();
+            c.moveTo(-174, -40); c.lineTo(-174, -98); c.quadraticCurveTo(-174, -112, -166, -118); c.lineTo(-146, -154); c.quadraticCurveTo(-141, -162, -128, -162);
+            c.lineTo(34, -162); c.quadraticCurveTo(50, -162, 60, -153); c.lineTo(104, -112); c.lineTo(158, -103); c.quadraticCurveTo(178, -99, 178, -80); c.lineTo(178, -40); c.closePath();
+        }
+        radkasten(c, 110, -33, 34); radkasten(c, -108, -33, 34);
         c.save(); c.translate(0, f);
-        // body
-        c.beginPath();
-        c.moveTo(-172, -40); c.lineTo(-172, -88); c.quadraticCurveTo(-170, -104, -150, -106);
-        c.lineTo(-100, -108); c.lineTo(-62, -152); c.quadraticCurveTo(-55, -158, -44, -158);
-        c.lineTo(42, -158); c.quadraticCurveTo(54, -158, 62, -150); c.lineTo(100, -110);
-        c.lineTo(156, -102); c.quadraticCurveTo(176, -98, 176, -80); c.lineTo(176, -40); c.closePath();
-        M.fuell(c, '#f1f5f9');
-        // blue band and bonnet
+        karosse(); M.fuell(c, '#cfd6de');                                  // silver
         c.save(); c.clip();
-        c.fillStyle = blau; c.fillRect(-180, -84, 360, 34);
-        c.fillStyle = '#d9f03a'; c.fillRect(-180, -50, 360, 6);
+        c.fillStyle = blau;
+        c.fillRect(-180, -94, 370, 46);                                      // blue flank
+        c.beginPath(); c.moveTo(70, -94); c.lineTo(104, -114); c.lineTo(190, -104); c.lineTo(190, -80); c.lineTo(70, -80); c.fill();      // blue bonnet
+        c.fillStyle = NEON; c.fillRect(-180, -48, 370, 7); c.fillRect(-180, -97, 250, 4);
         c.restore();
-        c.beginPath();
-        c.moveTo(-172, -40); c.lineTo(-172, -88); c.quadraticCurveTo(-170, -104, -150, -106); c.lineTo(-100, -108); c.lineTo(-62, -152); c.quadraticCurveTo(-55, -158, -44, -158);
-        c.lineTo(42, -158); c.quadraticCurveTo(54, -158, 62, -150); c.lineTo(100, -110); c.lineTo(156, -102); c.quadraticCurveTo(176, -98, 176, -80); c.lineTo(176, -40); c.closePath();
-        c.lineWidth = LW; c.strokeStyle = L; c.stroke();
-        schrift(c, 'POLIZEI', 0, -66, 26, '#ffffff');
-        // windows
-        c.save();
-        c.beginPath(); c.moveTo(6, -146); c.lineTo(42, -146); c.lineTo(80, -110); c.lineTo(6, -110); c.closePath(); c.clip();
-        c.fillStyle = GLAS; c.fillRect(0, -150, 90, 50);
-        fahrer(c, z, 36, -120, 19, 'polizei');
+        karosse(); c.lineWidth = LW; c.strokeStyle = L; c.stroke();
+        schrift(c, 'POLIZEI', -14, -70, 31, '#fffffe');
+        // windows of an estate car
+        c.save(); c.beginPath(); c.moveTo(8, -150); c.lineTo(36, -150); c.lineTo(80, -112); c.lineTo(8, -112); c.closePath(); c.clip();
+        c.fillStyle = GLAS; c.fillRect(0, -154, 90, 50); fahrer(c, z, 36, -122, 19, 'polizei'); c.restore();
+        c.beginPath(); c.moveTo(8, -150); c.lineTo(36, -150); c.lineTo(80, -112); c.lineTo(8, -112); c.closePath(); c.lineWidth = 5; c.strokeStyle = L; c.stroke();
+        glasPoly(c, [-4, -150, -66, -150, -66, -112, -4, -112]);
+        glasPoly(c, [-78, -150, -126, -150, -146, -112, -78, -112]);
+        M.linie(c, 2, -154, 2, -46, L, 4); M.linie(c, -72, -154, -72, -78, L, 4);
+        M.linie(c, 16, -101, 34, -101, L, 4); M.linie(c, -58, -101, -40, -101, L, 4);
+        scheinwerfer(c, 170, -88, z);
+        ruecklicht(c, -170, -104);
+        M.box(c, 152, -48, 30, 14, 5, '#8d99ae', 3); M.box(c, -180, -48, 28, 14, 5, '#8d99ae', 3);
+        M.linie(c, -110, -166, 20, -166, '#6c757d', 4);                      // roof rail
+        lichtbalken(c, -4, -174, 92, z);
         c.restore();
-        c.beginPath(); c.moveTo(6, -146); c.lineTo(42, -146); c.lineTo(80, -110); c.lineTo(6, -110); c.closePath(); c.lineWidth = 5; c.strokeStyle = L; c.stroke();
-        glasPoly(c, [-8, -146, -44, -146, -80, -110, -8, -110]);
-        M.linie(c, 0, -150, 0, -46, L, 4);
-        M.linie(c, 14, -96, 32, -96, L, 4); M.linie(c, -64, -96, -46, -96, L, 4);
-        scheinwerfer(c, 168, -86, z);
-        ruecklicht(c, -168, -88);
-        M.box(c, 150, -48, 30, 14, 5, '#8d99ae', 3); M.box(c, -178, -48, 28, 14, 5, '#8d99ae', 3);
-        // light bar
-        M.box(c, -40, -168, 80, 12, 4, '#555b6e', 3);
-        blaulicht(c, -22, -168, z, 0); blaulicht(c, 22, -168, z, 1);
-        c.restore();
-        rad(c, 108, -32, 32, z.rad || 0); rad(c, -108, -32, 32, z.rad || 0);
+        rad(c, 110, -33, 34, z.rad || 0); rad(c, -108, -33, 34, z.rad || 0);
     };
 
     MAL.kranken = function (c, z) {
-        var f = z.federn || 0;
-        radkasten(c, 140, -34, 34); radkasten(c, -125, -34, 34);
+        var f = z.federn || 0, LEUCHTROT = '#f5331f';
+        radkasten(c, 140, -34, 35); radkasten(c, -125, -34, 35);
         c.save(); c.translate(0, f);
-        chassis(c, -195, 195, -28);
-        // box body
-        M.box(c, -202, -218, 300, 180, 14, '#ffffff');
-        c.save(); M.rr(c, -202, -218, 300, 180, 14); c.clip();
-        c.fillStyle = '#e63946'; c.fillRect(-205, -120, 310, 20);
-        c.fillStyle = '#d9f03a';
-        for (var x = -205; x < 100; x += 40) { c.fillRect(x, -70, 20, 18); c.fillRect(x + 20, -52, 20, 14); }
+        chassis(c, -195, 200, -28);
+        M.box(c, -204, -226, 302, 188, 12, '#ffffff');
+        c.save(); M.rr(c, -204, -226, 302, 188, 12); c.clip();
+        c.fillStyle = LEUCHTROT; c.fillRect(-206, -132, 310, 36);
+        c.fillStyle = NEON; c.fillRect(-206, -140, 310, 8); c.fillRect(-206, -96, 310, 8);
+        for (var x = -206; x < 110; x += 36) { c.fillStyle = LEUCHTROT; c.beginPath(); c.moveTo(x, -38); c.lineTo(x + 18, -38); c.lineTo(x + 34, -56); c.lineTo(x + 16, -56); c.fill(); }      // slanted warning marks along the sill
         c.restore();
-        M.rr(c, -202, -218, 300, 180, 14); c.lineWidth = LW; c.strokeStyle = L; c.stroke();
-        // heart with a pulse line
-        M.herz(c, -60, -168, 30, '#e63946', 4);
-        c.beginPath(); c.moveTo(-84, -168); c.lineTo(-70, -168); c.lineTo(-64, -182); c.lineTo(-56, -152); c.lineTo(-50, -168); c.lineTo(-36, -168);
-        c.strokeStyle = '#fff'; c.lineWidth = 4; c.stroke();
-        glas(c, -180, -196, 50, 50, 8);
-        // cab with slanted windscreen
-        c.beginPath(); c.moveTo(96, -38); c.lineTo(96, -170); c.lineTo(140, -170); c.lineTo(196, -96); c.lineTo(200, -38); c.closePath();
-        M.fuell(c, '#ffffff');
-        c.save(); c.beginPath(); c.moveTo(108, -158); c.lineTo(136, -158); c.lineTo(180, -100); c.lineTo(108, -100); c.closePath(); c.clip();
-        c.fillStyle = GLAS; c.fillRect(100, -160, 90, 70); fahrer(c, z, 136, -118, 18, 'sani'); c.restore();
-        c.beginPath(); c.moveTo(108, -158); c.lineTo(136, -158); c.lineTo(180, -100); c.lineTo(108, -100); c.closePath(); c.lineWidth = 5; c.strokeStyle = L; c.stroke();
-        streifen(c, 97, -76, 101, 14, '#e63946');
-        M.linie(c, 96, -76, 198, -76, L, 3);
-        stossstange(c, 184, -30, 24);
-        scheinwerfer(c, 194, -66, z);
-        ruecklicht(c, -200, -80);
-        blaulicht(c, 80, -218, z, 0); blaulicht(c, -184, -218, z, 1); blaulicht(c, 118, -170, z, 1);
+        M.rr(c, -204, -226, 302, 188, 12); c.lineWidth = LW; c.strokeStyle = L; c.stroke();
+        schrift(c, 'RETTUNGSDIENST', -53, -113, 29, '#fffffe');
+        schrift(c, '112', 52, -176, 34, LEUCHTROT);
+        M.herz(c, -52, -180, 28, LEUCHTROT, 4);
+        c.beginPath(); c.moveTo(-76, -180); c.lineTo(-62, -180); c.lineTo(-56, -193); c.lineTo(-48, -165); c.lineTo(-42, -180); c.lineTo(-28, -180);
+        c.strokeStyle = '#fffffe'; c.lineWidth = 4; c.stroke();
+        glas(c, -184, -206, 62, 48, 8);
+        // van cab with a short bonnet
+        function kabine() { c.beginPath(); c.moveTo(96, -38); c.lineTo(96, -178); c.lineTo(130, -178); c.quadraticCurveTo(142, -178, 149, -168); c.lineTo(182, -112); c.lineTo(202, -103); c.quadraticCurveTo(212, -98, 212, -84); c.lineTo(212, -38); c.closePath(); }
+        kabine(); M.fuell(c, '#ffffff');
+        c.save(); c.clip(); c.fillStyle = LEUCHTROT; c.fillRect(94, -88, 130, 22); c.fillStyle = NEON; c.fillRect(94, -66, 130, 7); c.restore();
+        kabine(); c.lineWidth = LW; c.strokeStyle = L; c.stroke();
+        function scheibe() { c.beginPath(); c.moveTo(108, -166); c.lineTo(134, -166); c.lineTo(166, -112); c.lineTo(108, -112); c.closePath(); }
+        c.save(); scheibe(); c.clip(); c.fillStyle = GLAS; c.fillRect(100, -170, 90, 70); fahrer(c, z, 131, -128, 18, 'sani'); c.restore();
+        scheibe(); c.lineWidth = 5; c.strokeStyle = L; c.stroke();
+        M.linie(c, 112, -99, 128, -99, L, 4);
+        M.box(c, 192, -50, 28, 18, 6, '#6c757d', 4);
+        scheinwerfer(c, 205, -80, z);
+        ruecklicht(c, -202, -80);
+        lichtbalken(c, 60, -234, 74, z); blaulicht(c, -184, -226, z, 1);
         c.restore();
-        rad(c, 140, -34, 34, z.rad || 0); rad(c, -125, -34, 34, z.rad || 0);
+        rad(c, 140, -34, 35, z.rad || 0); rad(c, -125, -34, 35, z.rad || 0);
     };
 
     MAL.bagger = function (c, z) {
@@ -501,7 +515,7 @@
     };
 
     MAL.hubschrauber = function (c, z) {
-        var pol = z.art !== 'rettung', haupt = z.farbe || (pol ? '#1d4ed8' : '#e63946'), neben = pol ? '#f1f5f9' : '#ffffff';
+        var pol = z.art !== 'rettung', haupt = z.farbe || (pol ? '#005fa3' : '#e63946'), neben = pol ? '#cfd6de' : '#ffffff';
         var r = z.rotor || 0;
         // skids
         M.linie(c, -60, -28, -48, -8, L, 7); M.linie(c, 60, -28, 70, -8, L, 7);
@@ -534,7 +548,9 @@
     };
 
     var AUTOFARBEN = ['#e63946', '#4cc9f0', '#ffb703', '#2a9d8f', '#9b5de5', '#f15bb5', '#43aa8b', '#f77f00', '#577590'];
-    FZ.AUTOFARBEN = AUTOFARBEN;
+    var TAXI = '#ecdcb9';           // light ivory, RAL 1015: the colour of German taxis
+    AUTOFARBEN.push(TAXI);
+    FZ.AUTOFARBEN = AUTOFARBEN; FZ.TAXI = TAXI;
     MAL.auto = function (c, z) {
         var farbe = z.farbe || '#4cc9f0', form = z.form || 0, f = z.federn || 0;
         var vx = form === 2 ? 110 : 100, hx = form === 2 ? -110 : -100;
@@ -549,6 +565,7 @@
             c.moveTo(-160, -40); c.lineTo(-160, -160); c.quadraticCurveTo(-160, -176, -140, -176); c.lineTo(80, -176); c.quadraticCurveTo(110, -176, 130, -130); c.lineTo(160, -104); c.lineTo(164, -40);
         }
         c.closePath(); M.fuell(c, farbe);
+        if (farbe === TAXI) { var ty = form === 0 ? -142 : form === 1 ? -138 : -176; M.box(c, -44, ty - 19, 60, 20, 6, '#ffd23f', 4); schrift(c, 'TAXI', -14, ty - 8, 16, '#2b2d42'); }
         if (form === 0) { glasPoly(c, [-136, -100, -132, -130, -60, -130, -60, -100]); glasPoly(c, [-48, -100, -48, -130, 8, -130, 52, -100]); fahrer(c, z, 4, -112, 15, 'mann'); }
         else if (form === 1) { glasPoly(c, [-80, -104, -52, -128, -12, -128, -12, -104]); glasPoly(c, [0, -104, 0, -128, 36, -128, 66, -104]); fahrer(c, z, 22, -114, 14, 'frau'); }
         else { glas(c, -146, -160, 60, 46, 8); glas(c, -72, -160, 60, 46, 8); glasPoly(c, [0, -116, 0, -160, 80, -160, 116, -116]); fahrer(c, z, 46, -134, 16, 'mann'); }
@@ -560,24 +577,29 @@
         rad(c, vx, -30, 30, z.rad || 0); rad(c, hx, -30, 30, z.rad || 0);
     };
 
-    MAL.bus = function (c, z) {
-        var farbe = z.farbe || '#ffd23f', f = z.federn || 0;
-        radkasten(c, 180, -36, 36); radkasten(c, -170, -36, 36);
+    MAL.bus = function (c, z) {         // low-floor city bus: one long band of glass, two double doors, line number in lights
+        var farbe = z.farbe || '#00897b', f = z.federn || 0, x, i;
+        radkasten(c, 190, -36, 37); radkasten(c, -178, -36, 37);
         c.save(); c.translate(0, f);
-        M.box(c, -272, -240, 548, 202, 22, farbe);
-        streifen(c, -270, -86, 544, 14, '#2a9d8f');
-        var x, i;
-        for (x = -250, i = 0; x < 150; x += 80, i++) {
-            glas(c, x, -222, 66, 76, 8);
-            if (z.fahrer !== false && i % 2 === 0) { c.save(); M.rr(c, x, -222, 66, 76, 8); c.clip(); M.kopf(c, x + 33, -172, 17, ['kind', 'oma', 'kind2'][(i / 2) % 3]); c.restore(); }
-        }
-        c.save(); M.rr(c, 170, -222, 92, 110, 12); c.clip(); c.fillStyle = GLAS; c.fillRect(170, -222, 92, 110); fahrer(c, z, 214, -164, 20, 'mann'); c.restore();
-        M.rr(c, 170, -222, 92, 110, 12); c.lineWidth = 5; c.strokeStyle = L; c.stroke();
-        M.box(c, 110, -140, 50, 100, 6, GLAS, 5); M.linie(c, 135, -140, 135, -40, L, 4);
-        scheinwerfer(c, 268, -66, z, true);
-        ruecklicht(c, -268, -70);
+        M.box(c, -274, -236, 552, 202, 20, '#f4f6f8');
+        c.save(); M.rr(c, -274, -236, 552, 202, 20); c.clip();
+        c.fillStyle = farbe; c.fillRect(-280, -96, 570, 70);
+        c.beginPath(); c.moveTo(-280, -236); c.lineTo(-170, -236); c.lineTo(-236, -96); c.lineTo(-280, -96); c.fill();      // swoosh at the back
         c.restore();
-        rad(c, 180, -36, 36, z.rad || 0); rad(c, -170, -36, 36, z.rad || 0);
+        M.rr(c, -274, -236, 552, 202, 20); c.lineWidth = LW; c.strokeStyle = L; c.stroke();
+        M.box(c, -200, -212, 472, 96, 10, '#33415c', 5);                                                                          // dark band
+        for (x = -192, i = 0; x < 190; x += 74, i++) {
+            glas(c, x, -204, 66, 80, 5);
+            if (z.fahrer !== false && i !== 2 && i < 5) { c.save(); M.rr(c, x, -204, 66, 80, 5); c.clip(); M.kopf(c, x + 33, -146, 17, ['kind', 'oma', '', 'kind2', 'opa'][i]); c.restore(); }
+        }
+        c.save(); M.rr(c, 184, -204, 82, 92, 8); c.clip(); c.fillStyle = GLAS; c.fillRect(184, -204, 82, 92); fahrer(c, z, 224, -146, 20, 'mann'); c.restore();
+        M.rr(c, 184, -204, 82, 92, 8); c.lineWidth = 5; c.strokeStyle = L; c.stroke();
+        [-44, 104].forEach(function (tx) { M.box(c, tx, -204, 66, 162, 5, GLAS, 5); M.linie(c, tx + 33, -204, tx + 33, -42, L, 5); });      // double doors down to the floor
+        M.box(c, 20, -233, 80, 19, 4, '#15171f', 3); schrift(c, '5 ZOO', 60, -223, 15, '#ffb703');
+        scheinwerfer(c, 270, -62, z, true);
+        ruecklicht(c, -270, -120);
+        c.restore();
+        rad(c, 190, -36, 37, z.rad || 0); rad(c, -178, -36, 37, z.rad || 0);
     };
 
     MAL.traktor = function (c, z) {
