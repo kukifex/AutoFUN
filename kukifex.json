@@ -3,7 +3,7 @@
     "text": "Feuerwehr, Polizei, Bagger",
     "bild": "img/app-512.png",
     "farbe": "#2a9fd8",
-    "status": "alpha",
+    "status": "preview",
     "ab": 3,
     "reihenfolge": 3,
     "version": "js/kern.js"
